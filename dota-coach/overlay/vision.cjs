@@ -16,7 +16,7 @@ const GAME_SCAN_UNTIL = 90; // game clock seconds
 const MAX_CAPTURE_WIDTH = 1280; // portraits are still big enough at 1280 px wide; larger captures only cost time
 const KEEP_DEBUG = 6;
 // A screenshot is only taken while the mouse has been still this long, so it never lands while the player clicks.
-const MOUSE_STILL_MS = 1200;
+const MOUSE_STILL_MS = 700;
 
 const readJson = (file) => {
   try {
@@ -321,14 +321,14 @@ function startVision({ root, baseUrl, log = (...a) => console.log(...a), exclude
       if ((inDraft || inGame) && !saveDebug && Date.now() - lastMoveAt < MOUSE_STILL_MS) {
         // The player is moving the mouse or clicking: look again shortly, never in the middle of it.
         status.waitingForMouse = true;
-        throw Object.assign(new Error('venter på at musa står stille'), { quiet: true, retry: 400 });
+        throw Object.assign(new Error('venter på at musa står stille'), { quiet: true, retry: 250 });
       }
       status.waitingForMouse = false;
       if (inDraft || inGame || saveDebug) {
         if (inGame) gameScans++;
         await scan(inDraft ? 'draft' : 'game');
         // Once the slots are known a scan takes a few milliseconds, so the draft can be followed closely.
-        delay = inDraft ? (status.searched === 'layout' ? 1500 : 2500) : 10000;
+        delay = inDraft ? (status.searched === 'layout' ? 900 : 1800) : 10000;
       }
       status.error = null;
     } catch (err) {

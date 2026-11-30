@@ -952,6 +952,16 @@ export async function startServer(opts = {}) {
       visionCommand = {};
       return send(res, 200, { ok: true, command, enabled: settings.vision !== false });
     }
+    // Opens the folder with the saved draft screenshots (Windows Explorer), so they are easy to send.
+    if (p === '/api/vision/open-debug' && req.method === 'POST') {
+      const dir = path.join(ROOT, 'debug');
+      fs.mkdirSync(dir, { recursive: true });
+      if (process.platform === 'win32') {
+        const { spawn } = await import('node:child_process');
+        spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore' }).unref();
+      }
+      return send(res, 200, { ok: true, dir });
+    }
     if (p === '/api/vision/debug' && req.method === 'POST') {
       visionCommand = { saveDebug: true };
       return send(res, 200, { ok: true, active: Date.now() - (vision.reportedAt || 0) < 15000 });

@@ -328,8 +328,11 @@ export function analyzeMatch(rec, { meta = null, itemDb = null, heroes = new Map
 }
 
 // Patterns across several games ("you often die on the enemy side").
+// Games under 10 minutes without a result (left early, a bot game, a crash) say little about how you play.
+export const countsForTrend = (r) => !(r.result === 'unknown' && (r.duration || 0) < 600);
+
 export function trends(reports) {
-  const list = reports.slice(0, 10);
+  const list = reports.filter(countsForTrend).slice(0, 10);
   if (!list.length) return null;
   const avg = (fn) => {
     const vals = list.map(fn).filter((v) => typeof v === 'number');

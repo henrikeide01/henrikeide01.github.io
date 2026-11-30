@@ -1081,7 +1081,8 @@ async function initDraft() {
     if (!e.target.closest('[data-vision-debug]')) return;
     try {
       const r = await api('/api/vision/debug', {});
-      toast(r.active ? 'Tar et skjermbilde av draften. Det lagres i mappen «debug» i Dota Coach-mappen.' : 'Desktop-appen kjører ikke, så det finnes ikke noe skjermbilde å ta.');
+      toast(r.active ? 'Tar et skjermbilde av draften. Mappen åpnes om et øyeblikk – dra bildet inn i chatten med Claude.' : 'Desktop-appen kjører ikke, så det finnes ikke noe skjermbilde å ta.', 6000);
+      if (r.active) setTimeout(() => api('/api/vision/open-debug', {}).catch(() => {}), 2500);
     } catch (err) {
       toast(err.message);
     }

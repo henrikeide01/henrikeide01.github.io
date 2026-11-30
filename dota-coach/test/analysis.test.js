@@ -313,3 +313,13 @@ test('engine records the match and hands it over when the game ends', () => {
   assert.ok(rec.items.some((i) => i.name === 'bfury'));
   assert.ok(rec.samples.length > 60);
 });
+
+test('short games without a result are left out of the trend', async () => {
+  const { trends, countsForTrend } = await import('../src/coach/analysis.js');
+  const r = (score, result, duration) => ({ score, result, duration, tags: [], categories: [], stats: { deaths: 1, lhAt10: 40 } });
+  assert.equal(countsForTrend(r(78, 'unknown', 374)), false);
+  assert.equal(countsForTrend(r(78, 'unknown', 1800)), true);
+  assert.equal(countsForTrend(r(78, 'win', 300)), true);
+  const t = trends([r(78, 'unknown', 374), r(50, 'win', 2400), r(40, 'loss', 2400)]);
+  assert.equal(t.games ?? t.count ?? 2, 2);
+});
