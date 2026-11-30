@@ -129,7 +129,7 @@ Hvert forslag sier hvorfor det står der. Under *Draft-hjelp* har hver pick en *
 |---|---|---|
 | **Meta** | Vinnerraten til helten i ranken din, opptil ±3 poeng | Offentlige kamper (OpenDota) |
 | **Matchups** | Hvor mange prosentpoeng oftere helten vinner mot hver fiende enn heroenes vanlige vinnerrate tilsier, med vinnerrate og antall kamper ved tallet. Få kamper tar med nabo-rankene og trekker tallet mot 0. | Offentlige rankede kamper i ranken din den siste uka (OpenDota, de samme kampene Dotabuff viser tall fra) |
-| **Counter** | Kjente counters, med evnen som gjør jobben, f.eks. «Counter Helix treffer alle illusjonene». +2 per fiende, −2 når en fiende countrer helten. | Dota Coach sin kunnskapsbase for 7.41 |
+| **Counter** | Kjente counters, med evnen som gjør jobben, f.eks. «Counter Helix treffer alle illusjonene». +2 per fiende, −2 når en fiende countrer helten. | Dota Coach sin kunnskapsbase for 7.42 |
 | **Laget** | Det laget mangler: initiering, stuns, frontlinje, waveclear og så videre | Draften |
 | **Kombo** | Kjente kombinasjoner med lagkameratene | Dota Coach |
 
@@ -137,7 +137,7 @@ Under **Meta** ser du vinnerrate, pick-rate og antall kamper for hver hero i ran
 
 Matchup-tallene følger med appen (rundt 2,9 millioner kamper) og oppdateres av seg selv fra OpenDota for heroene i draften din, høyst hver tredje dag. Forslagene venter aldri på dette. Dotabuff har ingen åpen tilgang til dataene sine, men de bygger på de samme offentlige kampene.
 
-**Items mot fiendene** (*Mot fiendelaget*, *Kjøp nå* og *Draft-hjelp*) kommer fra den samme kunnskapsbasen. For alle 127 heroene står det hva som virker mot dem og hvorfor, og hver påstand er sjekket mot evne- og item-beskrivelsene i 7.41 (BKB bare mot ting som ikke går gjennom BKB, Linken's bare mot målrettede evner, og så videre). Listen tilpasses deg:
+**Items mot fiendene** (*Mot fiendelaget*, *Kjøp nå* og *Draft-hjelp*) kommer fra den samme kunnskapsbasen. For alle 127 heroene står det hva som virker mot dem og hvorfor, og hver påstand er sjekket mot evne- og item-beskrivelsene i 7.42 (BKB bare mot ting som ikke går gjennom BKB, Linken's bare mot målrettede evner, og så videre). Listen tilpasses deg:
 
 - **Bare items helten og rollen din faktisk kjøper.** En support får ikke MKB, og Zeus får ikke Silver Edge. Kjøper pro-spillere på helten din itemet, står det «Pro-spillere på … kjøper den».
 - **Items som svarer på flere fiender kommer først.** Du ser hvilke fiender det gjelder, og grunnen for hver av dem.

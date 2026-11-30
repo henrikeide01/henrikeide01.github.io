@@ -1,7 +1,14 @@
 {
-  "version": "1.7.1",
+  "version": "1.7.2",
   "date": "2026-11-30",
   "changes": [
+    {
+      "version": "1.7.2",
+      "date": "2026-11-30",
+      "notes": [
+        "Kunnskapsbasen er oppdatert til patch 7.42 for alle 127 heroer: items mot hver fiende, counter-picks fra 7.42-tallene og tips er sjekket mot de nye evne- og item-beskrivelsene (f.eks. Heaven's Halberd uten evasion, Bloodthorn uten Pierce, Khanda fjernet, og at Phantom Assassins Blur nå ikke avsløres av Dust)."
+      ]
+    },
     {
       "version": "1.7.1",
       "date": "2026-11-30",

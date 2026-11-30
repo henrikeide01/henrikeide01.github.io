@@ -1380,7 +1380,7 @@ const howItWorks = () => `<details class="card how" ${keepOpen('how')}><summary>
   <ul>
     <li><b>Meta</b>: vinnerraten til helten i offentlige kamper i ranken din (OpenDota). Gir opptil ±3 poeng.</li>
     <li><b>Matchups</b>: hvor ofte helten vinner mot hver fiende i offentlige rankede kamper i ranken din den siste uka (OpenDota, de samme kampene Dotabuff bruker), sammenlignet med hva heroenes vanlige vinnerrate tilsier. +3 betyr at helten vinner 3 prosentpoeng oftere mot den fienden enn forventet. Antall kamper står ved tallet. Med få kamper tas nabo-rankene med, og tallet trekkes mot 0.</li>
-    <li><b>Counter</b>: kjente counters fra Dota Coach sin kunnskapsbase for patch 7.41, med evnen som gjør jobben. Hver påstand er sjekket mot evne- og item-beskrivelsene i 7.41. Gir +2 per fiende (maks +5), og −2 når en fiende countrer helten.</li>
+    <li><b>Counter</b>: kjente counters fra Dota Coach sin kunnskapsbase for patch 7.42, med evnen som gjør jobben. Hver påstand er sjekket mot evne- og item-beskrivelsene i 7.42. Gir +2 per fiende (maks +5), og −2 når en fiende countrer helten.</li>
     <li><b>Kan den countres?</b> Så lenge fiendene ikke har valgt alle, teller det om helten har harde counters blant heroene folk picker mye i ranken din. En hero med få harde counters er tryggere å picke tidlig.</li>
     <li><b>Laget</b>: det laget ditt mangler (initiering, stuns, frontlinje, waveclear, magisk eller fysisk skade, lategame-carry).</li>
     <li><b>Kombo</b>: kjente kombinasjoner med lagkameratene dine.</li>
