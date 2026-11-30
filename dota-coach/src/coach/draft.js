@@ -156,6 +156,9 @@ export function needsText(needs = []) {
 const joinNames = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} og ${list[list.length - 1]}` : list[0] || '');
 const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
 
+// A hero from the player's own hero grid (for this role) is worth this much extra.
+const POOL_BONUS = 2;
+
 // How much one percentage point of matchup advantage counts in the score.
 const MATCHUP_WEIGHT_PUBLIC = 0.8;
 const MATCHUP_WEIGHT_PRO = 0.5;
@@ -167,7 +170,7 @@ const KNOWN_BAD = 2;
 // Pick suggestions: meta in the bracket + counters against the enemies (pro matchups and known counters) + what
 // the team lacks + known combos with the allies. Banned and picked heroes are left out. Every row carries the
 // parts of its score (`parts`), so the page can show why it is there.
-export function suggestHeroes({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], enemies = [], bans = [], role = 0, bracket = 5, limit = 12, kb }) {
+export function suggestHeroes({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], enemies = [], bans = [], role = 0, bracket = 5, limit = 12, kb, pool = null }) {
   allies = allies.filter(Boolean);
   enemies = enemies.filter(Boolean);
   const taken = new Set([...allies, ...enemies, ...bans.filter(Boolean)].map((h) => h.name));
@@ -209,7 +212,10 @@ export function suggestHeroes({ heroes, stats = new Map(), matchups = new Map(),
     const risk = risks.get(h.name);
     const blindPP = risk ? Math.max(-3, Math.min(3, (risk.mean - medianRisk) * 0.6 * (open / 5))) : 0;
     const hardCounters = risk ? risk.worst.filter((w) => w.adv <= -2).map((w) => ({ name: byId.get(w.id)?.name, dname: byId.get(w.id)?.dname, adv: w.adv, games: w.games })).filter((w) => w.name) : [];
-    const score = metaPP + counterPP + knownPP + rolePP + comp.score + synergyPP + blindPP;
+    // Heroes from the player's own hero grid for this role: he plays them, so they count a little more.
+    const mine = !!pool?.has(h.name);
+    const poolPP = mine ? POOL_BONUS : 0;
+    const score = metaPP + counterPP + knownPP + rolePP + comp.score + synergyPP + blindPP + poolPP;
     const brief = (a) => ({ name: a.enemy.name, dname: a.enemy.dname, adv: a.adv, games: a.games, wr: a.wr, source: a.source });
     const good = adv.filter((a) => a.adv >= 1.5).sort((a, b) => b.adv - a.adv).slice(0, 3).map(brief);
     const bad = adv.filter((a) => a.adv <= -1.5).sort((a, b) => a.adv - b.adv).slice(0, 2).map(brief);
@@ -226,6 +232,7 @@ export function suggestHeroes({ heroes, stats = new Map(), matchups = new Map(),
     if (blindPP >= 0.6 && open >= 3) reasons.push({ text: 'Vanskelig å countre', kind: 'pos' });
     else if (blindPP <= -0.6 && hardCounters.length) reasons.push({ text: `Lett å countre (${joinNames(hardCounters.slice(0, 2).map((w) => w.dname))})`, kind: 'neg' });
     if (t && ['S', 'A'].includes(t.tier) && reasons.length < 2) reasons.push({ text: `${t.tier}-tier i meta`, kind: 'info' });
+    if (mine) reasons.push({ text: 'En av dine heroer', kind: 'info' });
 
     rows.push({
       name: h.name,
@@ -257,7 +264,9 @@ export function suggestHeroes({ heroes, stats = new Map(), matchups = new Map(),
         combo: synergyPP,
         role: rolePP,
         blind: blindPP,
+        pool: poolPP,
       },
+      mine,
       hardCounters,
       open,
       positions: positionsFor(h),
@@ -279,7 +288,7 @@ const LANE_OPPONENTS = { 1: [3, 4], 2: [2], 3: [1, 5], 4: [1, 5], 5: [3, 4] };
 // Heroes worth banning: strong in the bracket and good against our team so far (the allies' and your own
 // matchups, read the other way round). With nobody on our team yet: the strongest meta heroes you would
 // meet in your lane, weighted a little by how often they are picked.
-export function suggestBans({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], ownHero = null, enemies = [], bans = [], role = 0, bracket = 5, limit = 5, kb }) {
+export function suggestBans({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], ownHero = null, enemies = [], bans = [], role = 0, bracket = 5, limit = 5, kb, usualBans = null }) {
   const team = [...allies, ownHero].filter(Boolean);
   const taken = new Set([...team, ...enemies, ...bans].filter(Boolean).map((h) => h.name));
   const tiers = tierList(heroes, stats, { bracket, role: 0 });
@@ -317,6 +326,10 @@ export function suggestBans({ heroes, stats = new Map(), matchups = new Map(), p
       reasons.push('Møter deg ofte i lanen');
     }
     if (['S', 'A'].includes(t.tier)) reasons.unshift(`${t.tier}-tier${t.winrate != null ? ` (${pct(t.winrate)} seier)` : ''}`);
+    if (usualBans?.has(t.name)) {
+      score += 1.5;
+      reasons.push('På ban-lista di');
+    }
     if (!reasons.length) continue;
     rows.push({ name: t.name, dname: t.dname, id: t.id, tier: t.tier, winrate: t.winrate, threat, score, reasons });
   }

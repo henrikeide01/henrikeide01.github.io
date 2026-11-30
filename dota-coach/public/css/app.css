@@ -684,3 +684,4 @@ td.hero-cell { display: flex; align-items: center; gap: 10px; font-weight: 600; 
 .pend button { border: 1px solid var(--border); background: var(--panel-3); border-radius: 6px; width: 26px; height: 24px; cursor: pointer; font-weight: 800; }
 .pend .pend-ok { color: var(--green); }
 .pend .pend-no { color: var(--red); }
+.pool-card { border-left: 4px solid var(--gold); }

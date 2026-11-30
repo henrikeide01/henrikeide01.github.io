@@ -83,10 +83,20 @@ test('timers count down to the next spawn', () => {
   const t = Object.fromEntries(computeTimers(130, TIMINGS, { daytime: true }).map((x) => [x.id, x]));
   assert.equal(t.power.label, 'Water rune');
   assert.equal(t.power.at, 240);
-  assert.equal(t.stack.at, 173);
+  assert.equal(t.stack, undefined, 'no stack timer (it was noise every minute)');
   assert.equal(t.daynight.at, 300);
-  const late = Object.fromEntries(computeTimers(1500, TIMINGS, { roshanKilledAt: 1400 }).map((x) => [x.id, x]));
+  assert.equal(t.tormentor.at, 900, '7.42: Tormentor at 15:00');
+  const late = Object.fromEntries(computeTimers(1500, TIMINGS, { roshanKilledAt: 1400, roshanKills: 1 }).map((x) => [x.id, x]));
   assert.equal(late.roshan.at, 1400 + TIMINGS.roshan.min);
+  // 7.42: the base respawn drops by a minute per kill.
+  const third = Object.fromEntries(computeTimers(3000, TIMINGS, { roshanKilledAt: 2900, roshanKills: 3 }).map((x) => [x.id, x]));
+  assert.equal(third.roshan.at, 2900 + TIMINGS.roshan.min - 120);
+  // Dota's own Roshan state wins: exact countdown, nothing while he is alive.
+  const exact = Object.fromEntries(computeTimers(2000, TIMINGS, { roshanKilledAt: 1400, roshanState: { state: 'respawn_variable', endsIn: 95 } }).map((x) => [x.id, x]));
+  assert.equal(exact.roshan.at, 2095);
+  assert.equal(exact.roshan.label, 'Roshan (senest)');
+  const alive = Object.fromEntries(computeTimers(2000, TIMINGS, { roshanKilledAt: 1400, roshanState: { state: 'alive', endsIn: 0 } }).map((x) => [x.id, x]));
+  assert.equal(alive.roshan, undefined);
 });
 
 test('skill points per level', () => {

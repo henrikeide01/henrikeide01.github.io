@@ -16,7 +16,10 @@ export const TIMINGS = {
     { tier: 3, at: 1800 },
     { tier: 4, at: 3000 },
   ],
-  tormentor: { first: 1200, respawn: 600 },
+  tormentor: { first: 900, respawn: 600 }, // 7.42: first spawn at 15:00
+  // Roshan respawns 8–11 min after a kill; in 7.42 the base time drops by 1 min per kill (at least 5 min).
+  roshanBaseMinStep: 60,
+  roshanBaseFloor: 300,
   roshan: { min: 480, max: 660 },
   aegis: 300,
   dayNight: 300,

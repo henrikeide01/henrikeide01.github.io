@@ -15,7 +15,7 @@ export function fmtGameClock(sec) {
   return sign + fmtClock(Math.abs(sec));
 }
 
-// extra: { daytime, roshanKilledAt, aegisAt, tormentorKilledAt }
+// extra: { daytime, roshanKilledAt, roshanKills, roshanState: { state, endsIn }, aegisAt, tormentorKilledAt }
 export function computeTimers(clock, T, extra = {}) {
   const timers = [];
   const add = (id, label, at, more = {}) => timers.push({ id, label, at, in: Math.max(0, at - clock), ...more });
@@ -29,11 +29,6 @@ export function computeTimers(clock, T, extra = {}) {
   add('wisdom', 'Wisdom', nextOccurrence(clock, T.wisdomShrine.first, T.wisdomShrine.every));
   add('lotus', 'Lotus', nextOccurrence(clock, T.lotus.first, T.lotus.every));
 
-  if (clock >= 0) {
-    const sec = ((clock % 60) + 60) % 60;
-    const stackAt = clock - sec + (sec <= T.stackSecond ? T.stackSecond : 60 + T.stackSecond);
-    add('stack', 'Stack', stackAt);
-  }
 
   const tier = T.neutralTiers.find((t) => t.at > clock);
   if (tier) add('neutral', `Neutral T${tier.tier}`, tier.at);
@@ -44,9 +39,17 @@ export function computeTimers(clock, T, extra = {}) {
     add('tormentor', 'Tormentor', T.tormentor.first);
   }
 
-  if (extra.roshanKilledAt != null) {
-    const min = extra.roshanKilledAt + T.roshan.min;
-    const max = extra.roshanKilledAt + T.roshan.max;
+  // Roshan: Dota's own state when the GSI map block has it (exact), else the window after the last kill.
+  const rs = extra.roshanState;
+  if (rs && typeof rs.state === 'string') {
+    if (/respawn/.test(rs.state) && rs.endsIn > 0) {
+      add('roshan', rs.state === 'respawn_base' ? 'Roshan (tidligst)' : 'Roshan (senest)', clock + rs.endsIn);
+    }
+  } else if (extra.roshanKilledAt != null) {
+    const kills = Math.max(1, extra.roshanKills || 1);
+    const base = Math.max(T.roshanBaseFloor ?? T.roshan.min, T.roshan.min - (T.roshanBaseMinStep || 0) * (kills - 1));
+    const min = extra.roshanKilledAt + base;
+    const max = extra.roshanKilledAt + base + (T.roshan.max - T.roshan.min);
     if (clock < max) {
       add('roshan', clock < min ? 'Roshan (tidligst)' : 'Roshan (senest)', clock < min ? min : max, {
         window: [min, max],

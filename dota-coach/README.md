@@ -111,6 +111,14 @@ Det regnes ut fra blant annet:
 
 Du ser alltid hvorfor, f.eks. «+25 Nytt powerspike: Battle Fury» og «−20 Ultimaten er på cooldown». Når meteret skifter, får du beskjed med tale.
 
+## Dine heroer (hero-griden i Dota)
+
+Appen leser hero-griden din i Dota (*Heroes → Grid*). Kategorier som heter **Carry**, **Mid**, **Offlane**, **Soft support**, **Hard support** (eller **Support**) og **Bans** brukes slik:
+
+- Under *Draft-hjelp* og i overlayet kommer **Beste av dine heroer** først, for rollen du har valgt, med de samme tallene og «Hvorfor?».
+- Heroene dine får litt ekstra i scoren (+2), og heroene i **Bans** prioriteres blant ban-forslagene.
+- Under *Oppsett* ser du hvilken grid appen fant, og hvor mange heroer den har per rolle.
+
 ## Fiendene i draften
 
 Dota sender ikke fiendens picks til andre apper mens du selv spiller (bare tilskuere får draften). Dota Coach får fiendene inn på tre måter:

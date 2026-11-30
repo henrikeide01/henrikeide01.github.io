@@ -653,7 +653,8 @@ function renderSituational() {
 }
 
 function renderTimers() {
-  const t = state.timers || [];
+  $('c-timers-card').classList.toggle('hidden', settings.showTimers === false);
+  const t = settings.showTimers === false ? [] : state.timers || [];
   patch(
     $('c-timers'),
     t.length
@@ -1382,6 +1383,7 @@ const howItWorks = () => `<details class="card how" ${keepOpen('how')}><summary>
     <li><b>Matchups</b>: hvor ofte helten vinner mot hver fiende i offentlige rankede kamper i ranken din den siste uka (OpenDota, de samme kampene Dotabuff bruker), sammenlignet med hva heroenes vanlige vinnerrate tilsier. +3 betyr at helten vinner 3 prosentpoeng oftere mot den fienden enn forventet. Antall kamper står ved tallet. Med få kamper tas nabo-rankene med, og tallet trekkes mot 0.</li>
     <li><b>Counter</b>: kjente counters fra Dota Coach sin kunnskapsbase for patch 7.42, med evnen som gjør jobben. Hver påstand er sjekket mot evne- og item-beskrivelsene i 7.42. Gir +2 per fiende (maks +5), og −2 når en fiende countrer helten.</li>
     <li><b>Kan den countres?</b> Så lenge fiendene ikke har valgt alle, teller det om helten har harde counters blant heroene folk picker mye i ranken din. En hero med få harde counters er tryggere å picke tidlig.</li>
+    <li><b>Dine heroer</b>: appen leser hero-griden din i Dota (kategorier som Carry, Mid, Offlane og Bans). Heroer du har lagt i kategorien for rollen din, får +2 og vises øverst, og ban-lista di får forrang blant ban-forslagene.</li>
     <li><b>Laget</b>: det laget ditt mangler (initiering, stuns, frontlinje, waveclear, magisk eller fysisk skade, lategame-carry).</li>
     <li><b>Kombo</b>: kjente kombinasjoner med lagkameratene dine.</li>
     <li><b>Items mot fiendene</b>: fra den samme kunnskapsbasen, filtrert til det helten og rollen din faktisk kjøper. Står helten din i pro-statistikken for itemet, står det «Pro-spillere på … kjøper den».</li>
@@ -1396,8 +1398,7 @@ function renderSuggestions(sg) {
   else if (!sg.hasMatchups) notices.push(`<div class="notice warn">${sg.loading ? '<span class="spinner"></span> Henter matchup-data …' : 'Matchup-data er ikke tilgjengelig ennå.'} Forslagene bygger på meta og kjente counters så lenge.</div>`);
   if (sg.needsText) notices.push(`<div class="draft-needs">⚠️ ${esc(sg.needsText)}</div>`);
 
-  const rows = sg.picks
-    .map((r) => {
+  const pickRow = (r) => {
       const why = [];
       for (const k of (r.knownGood || []).slice(0, 2)) why.push(`<span class="pos">Counter mot ${esc(k.dname)}</span>`);
       const dataGood = (r.good || []).filter((g) => !(r.knownGood || []).some((k) => k.name === g.name));
@@ -1410,8 +1411,12 @@ function renderSuggestions(sg) {
       return `<div class="sugg">${heroImg(r.name, r.dname)}
         <div><div class="name"><span class="tier ${esc(r.tier)}">${esc(r.tier)}</span> ${esc(r.dname)}</div><div class="why">${why.join(' · ')}</div>${whyPickHtml(r)}</div>
         <div class="sugg-side"><div class="score" title="Samlet score: meta + matchups + kjente counters + det laget mangler + kombo">${fmtPP(r.score)}</div>${flagBtn('pick', r.name, r.dname)}</div></div>`;
-    })
-    .join('');
+  };
+  const rows = sg.picks.map(pickRow).join('');
+  const ROLE_SHORT = { 1: 'Carry', 2: 'Mid', 3: 'Offlane', 4: 'Soft support', 5: 'Hard support' };
+  const poolCard = (sg.poolPicks || []).length
+    ? `<div class="card pool-card"><h3>Beste av dine heroer <span class="right">${esc(ROLE_SHORT[sg.pool?.role] || '')} · fra hero-griden din i Dota</span></h3>${sg.poolPicks.map(pickRow).join('')}</div>`
+    : '';
 
   const bans = (sg.bans || []).length
     ? `<div class="card"><h3>Foreslåtte bans</h3><div class="muted" style="font-size:12.5px;margin-bottom:4px">${draft.allies.length || state?.draftHelp?.ownHero ? 'Sterke heroes i din rank som er gode mot laget ditt.' : 'De sterkeste heroene i din rank, særlig de du møter i lanen.'}</div>${sg.bans
@@ -1445,7 +1450,7 @@ function renderSuggestions(sg) {
   const sub = sg.forTeam ? `Alle posisjoner · ${BRACKET_NAME[settings.bracket]}` : `Pos ${settings.role} · ${BRACKET_NAME[settings.bracket]}`;
   patch(
     $('draft-results'),
-    `<div class="card"><h3>${title} <span class="right">${sub}</span></h3>
+    `${poolCard}<div class="card"><h3>${poolCard ? 'Alle heroer' : title} <span class="right">${sub}</span></h3>
       <div style="display:grid;gap:8px;margin-bottom:6px">${notices.join('')}</div>${rows || '<div class="muted">Ingen forslag.</div>'}</div>${bans}${avoid}${sit}${tips}${howItWorks()}`,
   );
 }
@@ -1596,11 +1601,22 @@ function renderVoices() {
   }
   $('rate').value = settings.ttsRate || 1.05;
   $('show-minimap').checked = settings.showMinimap !== false;
+  $('show-timers').checked = settings.showTimers !== false;
+  api('/api/heropool')
+    .then((p) => {
+      const R = { 1: 'Carry', 2: 'Mid', 3: 'Offlane', 4: 'Soft support', 5: 'Hard support' };
+      const parts = p.found ? Object.entries(p.roles).filter(([, l]) => l.length).map(([r, l]) => `${R[r]}: ${l.length}`) : [];
+      $('heropool-line').innerHTML = p.found
+        ? `<b>Dine heroer</b> fra hero-griden i Dota («${esc(p.config || 'grid')}»): ${esc(parts.join(' · '))}${p.bans.length ? ` · Bans: ${p.bans.length}` : ''}. De vises øverst i Draft-hjelp.`
+        : '<b>Dine heroer:</b> fant ingen hero-grid med kategorier som Carry, Mid, Offlane eller Support. Lag kategorier med de navnene i Dota (Heroes → Grid), så bruker appen dem.';
+    })
+    .catch(() => {});
 }
 if (speaker.supported) speechSynthesis.addEventListener?.('voiceschanged', () => activeTab === 'setup' && renderVoices());
 $('voice').addEventListener('change', (e) => saveSettings({ voice: e.target.value }));
 $('rate').addEventListener('change', (e) => saveSettings({ ttsRate: Number(e.target.value) }));
 $('show-minimap').addEventListener('change', (e) => saveSettings({ showMinimap: e.target.checked }));
+$('show-timers').addEventListener('change', (e) => saveSettings({ showTimers: e.target.checked }));
 $('voice-test').addEventListener('click', () => speaker.say('Du har råd til Black King Bar. Kjøp den nå!'));
 
 // ---------------- Updates ----------------

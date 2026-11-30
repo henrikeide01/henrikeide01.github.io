@@ -17,7 +17,8 @@ import { enemyBreakdown } from './coach/counters.js';
 import { buildMatchupIndex, overlayHero, publicMatchupSql, bestAndWorst, heroTotals } from './coach/matchups.js';
 import { analyzeMatch, enrichFromOpenDota, trends } from './coach/analysis.js';
 import { computeHeroSkills } from './coach/skills.js';
-import { gsiConfig, install as installGsiConfig, findDota } from './setup.js';
+import { gsiConfig, install as installGsiConfig, findDota, steamRoots } from './setup.js';
+import { findHeroGridFile, loadHeroPool } from './coach/heropool.js';
 import { Updater, listBackups, compareVersions } from './updater.js';
 
 const maxVersion = (a, b) => (!a ? b || null : !b ? a : compareVersions(a, b) >= 0 ? a : b);
@@ -168,6 +169,21 @@ export async function startServer(opts = {}) {
         scheduleDraftHelp();
       })
       .catch((err) => log(`Klarte ikke å oppdatere matchups for ${n} (bruker de lagrede tallene): ${err.message}`));
+  }
+  // The player's hero pool from Dota's hero grid file (re-read every few minutes; tests pass opts.heroGridFile).
+  let heroPool = null;
+  let heroPoolAt = 0;
+  function currentPool() {
+    if (Date.now() - heroPoolAt > 5 * 60000) {
+      heroPoolAt = Date.now();
+      try {
+        const file = opts.heroGridFile !== undefined ? opts.heroGridFile : opts.fixturesDir ? null : findHeroGridFile(steamRoots());
+        heroPool = loadHeroPool(file, [...heroes.values()]);
+      } catch {
+        heroPool = null;
+      }
+    }
+    return heroPool;
   }
   const pub = (bracket) => (publicIndex ? { index: publicIndex, bracket: Number(bracket) || settings.bracket } : null);
   function preloadMatchups(names) {
@@ -692,10 +708,17 @@ export async function startServer(opts = {}) {
     const allies = draft.allies.map(toHero).filter(Boolean);
     const bans = draft.bans.map(toHero).filter(Boolean);
     const all = [...heroes.values()];
-    const res = suggestHeroes({ heroes: all, stats, matchups: matchupCache, pub: pub(bracket), allies: own ? [...allies, own] : allies, enemies, bans, role: own ? 0 : role, bracket });
+    const hp = currentPool();
+    const poolNames = !own && hp ? new Set(hp.roles[Number(role)] || []) : null;
+    const pool = poolNames?.size ? poolNames : null;
+    const full = suggestHeroes({ heroes: all, stats, matchups: matchupCache, pub: pub(bracket), allies: own ? [...allies, own] : allies, enemies, bans, role: own ? 0 : role, bracket, limit: 200, pool });
+    const res = { ...full, picks: full.picks.slice(0, 12) };
     return {
       ...res,
-      bans: suggestBans({ heroes: all, stats, matchups: matchupCache, pub: pub(bracket), allies, ownHero: own, enemies, bans, role, bracket }),
+      // The best picks from the player's own heroes for this role (his hero grid in Dota).
+      poolPicks: pool ? full.picks.filter((p) => pool.has(p.name)).slice(0, 6) : [],
+      pool: pool ? { role: Number(role), size: pool.size, config: hp.config } : null,
+      bans: suggestBans({ heroes: all, stats, matchups: matchupCache, pub: pub(bracket), allies, ownHero: own, enemies, bans, role, bracket, usualBans: hp?.bans?.length ? new Set(hp.bans) : null }),
       matchupInfo: publicIndex ? { ...publicIndex.info, bracket: Number(bracket) || settings.bracket } : null,
       needsText: needsText(res.needs),
       forTeam: !!own,
@@ -759,6 +782,8 @@ export async function startServer(opts = {}) {
       draftHelp = {
         v: ++helpVersion,
         picks: res.picks.slice(0, 6).map(slim),
+        poolPicks: (res.poolPicks || []).slice(0, 4).map(slim),
+        pool: res.pool,
         avoid: (res.avoid || []).slice(0, 3).map(slim),
         bans: res.bans.slice(0, 4).map((b) => ({ name: b.name, dname: b.dname, tier: b.tier, reasons: b.reasons.slice(0, 2) })),
         // Ban suggestions matter while bans are made: Dota says so (captains mode), or nobody has picked yet
@@ -953,6 +978,11 @@ export async function startServer(opts = {}) {
       return send(res, 200, { ok: true, command, enabled: settings.vision !== false });
     }
     // Opens the folder with the saved draft screenshots (Windows Explorer), so they are easy to send.
+    if (p === '/api/heropool') {
+      heroPoolAt = 0;
+      const hp = currentPool();
+      return send(res, 200, hp ? { found: true, config: hp.config, file: hp.file, roles: hp.roles, bans: hp.bans } : { found: false });
+    }
     if (p === '/api/vision/open-debug' && req.method === 'POST') {
       const dir = path.join(ROOT, 'debug');
       fs.mkdirSync(dir, { recursive: true });

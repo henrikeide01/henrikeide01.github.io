@@ -17,9 +17,10 @@ export const DEFAULTS = {
   vision: true, // the desktop app reads the hero picks from the screen during the draft
   visionAuto: false, // heroes read from the screen go into the draft without the player confirming them
   showMinimap: true, // the overlay shows the small minimap with the live route
+  showTimers: true, // rune/Roshan/Tormentor timers in the overlay and the live tab
 };
 
-const PUBLIC_KEYS = ['role', 'bracket', 'voice', 'ttsRate', 'autoUpdate', 'vision', 'visionAuto', 'showMinimap'];
+const PUBLIC_KEYS = ['role', 'bracket', 'voice', 'ttsRate', 'autoUpdate', 'vision', 'visionAuto', 'showMinimap', 'showTimers'];
 
 export function loadSettings() {
   try {
@@ -46,6 +47,7 @@ export function applyPublicSettings(s, patch) {
   if (patch.ttsRate !== undefined) out.ttsRate = Math.min(2, Math.max(0.5, Number(patch.ttsRate) || 1));
   if (typeof patch.autoUpdate === 'boolean') out.autoUpdate = patch.autoUpdate;
   if (typeof patch.showMinimap === 'boolean') out.showMinimap = patch.showMinimap;
+  if (typeof patch.showTimers === 'boolean') out.showTimers = patch.showTimers;
   if (typeof patch.vision === 'boolean') out.vision = patch.vision;
   if (typeof patch.visionAuto === 'boolean') out.visionAuto = patch.visionAuto;
   return out;

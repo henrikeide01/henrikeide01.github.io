@@ -3,7 +3,7 @@ import { esc, heroImg, itemImg, skillImg, fmtClock, fmtNum } from './common.js';
 import { mountRouteMap, stepsHtml } from './route-map.js';
 
 const MAX_TIPS = 4;
-const TIMER_ORDER = ['power', 'bounty', 'stack', 'wisdom', 'lotus', 'neutral', 'tormentor', 'roshan', 'aegis', 'daynight'];
+const TIMER_ORDER = ['power', 'bounty', 'wisdom', 'lotus', 'neutral', 'tormentor', 'roshan', 'aegis', 'daynight'];
 
 // Only touch the DOM when a section actually changed (avoids image flicker).
 export function patch(el, html) {
@@ -90,7 +90,10 @@ function renderDraft(el, dh) {
     () => 'ov-pick ban',
   );
 
-  const picks = (dh.picks || []).slice(0, bans.length ? 3 : 4);
+  // Own heroes first (the hero grid in Dota), then the best of the rest.
+  const own = (dh.poolPicks || []).slice(0, bans.length ? 2 : 3);
+  const ownNames = new Set(own.map((r) => r.name));
+  const picks = [...own, ...(dh.picks || []).filter((r) => !ownNames.has(r.name))].slice(0, bans.length ? 3 : 4);
   const enemies = dh.enemyList?.length || dh.enemies?.length || 0;
   const head = dh.forTeam ? 'Forslag til laget' : `Beste valg${dh.role ? ` for pos ${dh.role}` : ''}${enemies ? ` mot ${enemies} fiende${enemies > 1 ? 'r' : ''}` : ''}`;
   patch(part('picksHead'), picks.length ? `${esc(head)}${dh.loading ? ' <span class="ovd-load">henter data …</span>' : ''}` : '');
@@ -98,7 +101,7 @@ function renderDraft(el, dh) {
     part('picks'),
     picks,
     (r) => r.name,
-    (r) => `${heroImg(r.name, r.dname, 'xs')}<div><b>${esc(r.dname)}</b> <span class="tier ${esc(r.tier)}">${esc(r.tier)}</span><div class="ov-sub">${reasonLine(r)}</div></div>`,
+    (r) => `${heroImg(r.name, r.dname, 'xs')}<div><b>${esc(r.dname)}</b> <span class="tier ${esc(r.tier)}">${esc(r.tier)}</span>${ownNames.has(r.name) ? ' <span class="ov-mine">din</span>' : ''}<div class="ov-sub">${reasonLine(r)}</div></div>`,
     () => 'ov-pick',
   );
 
@@ -305,7 +308,7 @@ export function mountOverlay(root, { inlineMap = true } = {}) {
       patch(next('gold'), `${fmtNum(state.player.gold)}<small>/${fmtNum(n.remaining)}</small>`);
     } else patch(els.next, state.buildStatus === 'loading' ? '<div class="ov-muted">Henter build …</div>' : '');
 
-    const timers = [...(state.timers || [])].sort((a, b) => TIMER_ORDER.indexOf(a.id) - TIMER_ORDER.indexOf(b.id)).slice(0, 6);
+    const timers = (status?.settings?.showTimers === false ? [] : [...(state.timers || [])]).sort((a, b) => TIMER_ORDER.indexOf(a.id) - TIMER_ORDER.indexOf(b.id)).slice(0, 6);
     patch(
       els.timers,
       timers.map((t) => `<div class="ov-timer ${t.in <= 30 ? 'soon' : ''}"><span>${esc(t.label.replace(' rune', ''))}</span><b class="num">${fmtClock(t.in)}</b></div>`).join(''),

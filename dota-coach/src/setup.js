@@ -49,7 +49,7 @@ export function parseLibraryFolders(vdf) {
   return out;
 }
 
-function steamRoots() {
+export function steamRoots() {
   const roots = [];
   if (process.platform === 'win32') {
     for (const key of ['HKCU\\Software\\Valve\\Steam', 'HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam']) {

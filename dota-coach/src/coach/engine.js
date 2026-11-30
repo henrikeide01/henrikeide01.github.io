@@ -705,7 +705,13 @@ export class Coach {
       route: c.route,
       tips,
       timers: ['pregame', 'laning', 'mid', 'late'].includes(phase)
-        ? computeTimers(this.clock, this.T, { daytime: map.daytime, roshanKilledAt: this.roshanKilledAt, aegisAt: this.aegisAt })
+        ? computeTimers(this.clock, this.T, {
+            daytime: map.daytime,
+            roshanKilledAt: this.roshanKilledAt,
+            roshanKills: this.roshanKills?.length || 0,
+            roshanState: typeof map.roshan_state === 'string' ? { state: map.roshan_state, endsIn: Number(map.roshan_state_end_seconds) || 0 } : null,
+            aegisAt: this.aegisAt,
+          })
         : [],
       inventory: { items: inv.inventory, backpack: inv.backpack, stash: inv.stash, neutral: inv.neutral },
       build: build ? { ...build, owned: [...inv.owned] } : null,
