@@ -178,6 +178,7 @@ function startVision({ root, baseUrl, log = (...a) => console.log(...a), exclude
   }
 
   // Blank out the app's own windows (only the top of the screen matters).
+  let coversTopBar = false;
   function maskOwnWindows(img, display) {
     if (!display) return;
     let rects = [];
@@ -187,6 +188,8 @@ function startVision({ root, baseUrl, log = (...a) => console.log(...a), exclude
     const sx = img.width / display.bounds.width;
     const sy = img.height / display.bounds.height;
     const maxY = Math.round(img.height * 0.15);
+    // Our own window over the hero portraits at the top: those heroes cannot be read.
+    coversTopBar = rects.some((r) => r.y - display.bounds.y < display.bounds.height * 0.12 && r.x < display.bounds.x + display.bounds.width && r.x + r.width > display.bounds.x && r.y + r.height > display.bounds.y);
     const d = new Uint8Array(img.data);
     for (const r of rects) {
       const x0 = Math.max(0, Math.floor((r.x - display.bounds.x) * sx));
@@ -246,9 +249,11 @@ function startVision({ root, baseUrl, log = (...a) => console.log(...a), exclude
     status.screen = `${result.width}x${result.height}`;
     status.hint = r.flat
       ? 'Skjermbildet er svart eller helt ensfarget. Sett Dota til «Borderless Window» (Innstillinger → Video).'
-      : !result.heroes.length && phaseGroup === 'draft' && status.displays > 1
-        ? 'Ser ingen helter. Står Dota på en annen skjerm enn overlayet?'
-        : null;
+      : coversTopBar && phaseGroup === 'draft'
+        ? 'Overlayet ligger over heroene øverst på skjermen, så de kan ikke leses. Flytt det lenger ned: Alt+Shift+M, dra, og Alt+Shift+M igjen.'
+        : !result.heroes.length && phaseGroup === 'draft' && status.displays > 1
+          ? 'Ser ingen helter. Står Dota på en annen skjerm enn overlayet?'
+          : null;
     if (layout && JSON.stringify(layout) !== JSON.stringify(layouts[key])) {
       layouts[key] = layout;
       fs.mkdirSync(path.dirname(layoutFile), { recursive: true });

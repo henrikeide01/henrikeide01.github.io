@@ -70,8 +70,9 @@ let baseUrl = '';
 
 // The overlay's default spot: top right of a screen.
 function defaultBounds(display = screen.getPrimaryDisplay(), size = { width: 360, height: 580 }) {
+  // Right side, below the top bar with the hero portraits (the screen reading needs to see them).
   const wa = display.workArea;
-  return { ...size, x: wa.x + wa.width - size.width - 20, y: wa.y + 90 };
+  return { ...size, x: wa.x + wa.width - size.width - 20, y: wa.y + Math.round(display.bounds.height * 0.16) };
 }
 
 // userPlaced: the user moved the overlay themselves (edit mode); then the app never moves it.
@@ -83,6 +84,9 @@ function loadBounds() {
     // A monitor that is gone: start on the main screen again.
     const visible = screen.getAllDisplays().some((d) => b.x < d.bounds.x + d.bounds.width - 40 && b.x + b.width > d.bounds.x + 40 && b.y < d.bounds.y + d.bounds.height - 40 && b.y + b.height > d.bounds.y);
     if (!visible) return defaultBounds(undefined, { width: b.width || 360, height: b.height || 580 });
+    // Placed by the app (not by the user) over the top bar, as older versions did: move it below.
+    const d = screen.getDisplayMatching(b);
+    if (!userPlaced && b.y < d.bounds.y + d.bounds.height * 0.14) return defaultBounds(d, { width: b.width || 360, height: b.height || 580 });
     return { x: b.x, y: b.y, width: b.width, height: b.height };
   } catch {
     return defaultBounds();
