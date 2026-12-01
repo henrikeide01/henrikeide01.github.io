@@ -36,6 +36,7 @@ try {
   await import('./updater.js');
   await import('./vision/detect.js');
   await import('./vision/picks.js');
+  await import('./vision/draftslots.js');
   const { startServer } = await import('./server.js');
   const srv = await startServer({ port: 0, quiet: true, noWarmup: true, noUpdate: true, matchesDir: tmp });
   const ok = srv.handleGsi({

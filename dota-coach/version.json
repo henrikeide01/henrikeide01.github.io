@@ -1,7 +1,14 @@
 {
-  "version": "1.8.1",
-  "date": "2026-11-30",
+  "version": "1.9.0",
+  "date": "2026-12-01",
   "changes": [
+    {
+      "version": "1.9.0",
+      "date": "2026-12-01",
+      "notes": [
+        "Ny gjenkjenning av draften for 7.42: appen leser de ti plassene øverst på skjermen selv om rank-teksten ligger over portrettene, og tar bare med heroer som faktisk er valgt (grå heroer som bare blir vurdert, hoppes over). Testet på ditt eget skjermbilde: alle fire valgte heroer ble funnet."
+      ]
+    },
     {
       "version": "1.8.1",
       "date": "2026-11-30",

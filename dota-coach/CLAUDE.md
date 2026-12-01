@@ -47,6 +47,9 @@ Never edit files the updater treats as user data: `settings.json`, `matches/`, `
   draft (`detect.js`: template matching against the hero images, `picks.js`: confirms picks over several scans) and
   posts them to `/api/draft/auto`. Tuning input: «📸 Lagre skjermbilde» writes `debug/draft-*.png` + `.json`, and
   `/api/diagnostics` has the last detection (`vision`). Test detection changes against such screenshots.
+  During the draft (7.42 screen) `src/vision/draftslots.js` is used instead: ten fixed slots (geometry in fractions of
+  the screen height, measured on a real 1280x720 capture), colour + brightness NCC of the upper middle of each portrait
+  (the rank text covers the lower half), grey portraits (heroes only looked at) and empty slots skipped by saturation.
 - `data/counters.js` + `src/coach/counters.js` – the counter knowledge base: per hero its style, threat tags, a
   tip, the items that answer it (`who` = carry/caster/offlane/support/any, `when`, Norwegian `why` naming the
   ability) and the heroes that counter it. Every claim was checked against the 7.42 ability/item text from

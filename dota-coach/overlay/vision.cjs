@@ -217,7 +217,7 @@ function startVision({ root, baseUrl, log = (...a) => console.log(...a), exclude
     maskOwnWindows(img, shot.display);
     const flat = flatTopBand(img);
     const key = `${img.width}x${img.height}:${phaseGroup}`;
-    const opts = layouts[key] ? { layout: layouts[key] } : {};
+    const opts = phaseGroup === 'draft' ? { draft: true } : layouts[key] ? { layout: layouts[key] } : {};
     const { result, layout } = await call({ type: 'detect', screen: img, opts }, [img.data]);
     return { thumb, img: { width: result.width, height: result.height }, key, opts, result, layout, flat };
   }
@@ -333,7 +333,7 @@ function startVision({ root, baseUrl, log = (...a) => console.log(...a), exclude
         if (inGame) gameScans++;
         await scan(inDraft ? 'draft' : 'game');
         // Once the slots are known a scan takes a few milliseconds, so the draft can be followed closely.
-        delay = inDraft ? (status.searched === 'layout' ? 900 : 1800) : 10000;
+        delay = inDraft ? (['layout', 'draft-slots'].includes(status.searched) ? 900 : 1800) : 10000;
       }
       status.error = null;
     } catch (err) {
