@@ -685,3 +685,24 @@ td.hero-cell { display: flex; align-items: center; gap: 10px; font-weight: 600; 
 .pend .pend-ok { color: var(--green); }
 .pend .pend-no { color: var(--red); }
 .pool-card { border-left: 4px solid var(--gold); }
+
+/* Win-chance suggestions (numbers per enemy and ally, like dotapicks.com) */
+.vchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
+.vchip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 1px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-family: var(--mono); font-size: 12px; }
+.vchip b { font-weight: 700; color: var(--muted); }
+.vchip.pos b { color: var(--green); }
+.vchip.neg b { color: var(--red); }
+.vchip.few { opacity: 0.6; }
+.vchip .himg { width: 34px; height: 19px; border-radius: 999px; }
+.vsep { font-size: 11px; color: var(--muted); margin: 0 2px 0 4px; }
+.score.pos { color: var(--green); }
+.score.neg { color: var(--red); }
+.tag-mine, .tag-few { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; margin-left: 4px; vertical-align: 2px; }
+.tag-mine { background: var(--green); color: #05180c; }
+.tag-few { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+.wp-info { font-size: 11.5px; color: var(--muted); margin: 6px 0 2px; }
+.win-card .win-main { display: flex; gap: 14px; align-items: center; }
+.win-card .grade.lg { font-size: 26px; }
+.win-p { font-size: 22px; font-weight: 800; font-family: var(--mono); }
+.win-p .muted { font-size: 13px; font-weight: 500; font-family: inherit; }
+.grade.F { background: #b8352c; }

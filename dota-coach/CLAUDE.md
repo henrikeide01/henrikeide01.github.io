@@ -55,15 +55,20 @@ Never edit files the updater treats as user data: `settings.json`, `matches/`, `
   ability) and the heroes that counter it. Every claim was checked against the 7.42 ability/item text from
   dotaconstants 10.9.0 (Linken's/Lotus only vs unit-targeted spells, BKB only vs non-piercing, Break only vs passives …).
   `counterItems` filters to what the player's hero/position buys (or what its pro players buy) and drives
-  «Mot fiendelaget», «Kjøp nå» (live-items rule 7), the draft's known counters (+2/−2 per enemy) and bans.
+  «Mot fiendelaget», «Kjøp nå» (live-items rule 7) and the draft's known counters (shown as info; the old score with +2/−2 per enemy is only used without matchup data).
   When a patch changes heroes or items, re-check the affected entries against the new dotaconstants text.
-- `data/matchups.json` + `src/coach/matchups.js` – hero-vs-hero results from public ranked matches per bracket
-  (OpenDota `public_matches`, ~7 days, 1–7; OpenDota has no Immortal bracket there). The advantage is measured
-  against what both heroes' overall win rates predict (log-odds), shrunk with k = 300 games, neighbouring brackets
-  added below 300 games. Drives pick/ban/avoid scores (weight 0.8 per point) and the Meta tab's "sterk/svak mot".
-  The server refreshes enemies/allies from the explorer in the background (cached 3 days). Rebuild the snapshot
-  with `node tools/build-matchups.js --fetch <dir>` then `node tools/build-matchups.js <dir>` (Node needs
-  `NODE_USE_ENV_PROXY=1` behind a proxy).
+- `data/matchups.json` + `src/coach/matchups.js` + `src/coach/winmodel.js` – hero-vs-hero (`g`/`w`) and hero-with-hero
+  (`ag`/`aw`) results from public ranked matches per bracket (OpenDota `public_matches`, ~9 days, brackets 1–7; no
+  Immortal bracket there). The draft works like dotapicks.com: `winmodel.js` turns three inputs into a win chance
+  with a logistic curve – matchups (edge vs each enemy against what both heroes' win rates predict), synergy (same
+  for allies) and win rate – each shrunk by n / (n + 200), brackets paired (Legend–Ancient …), averaged over a full
+  draft (missing heroes count as average). The weights and letter grades are fitted by `tools/build-matchups.js`
+  (older matches fit, the newest ~30 % held out; AUC and log-loss stored under `model`). Picks are ranked by the
+  change in win chance (`delta`, with `parts` adding up to it), bans by what a hero adds to the enemy weighted by
+  pick share. Known counters, combos, team needs and counter risk are shown as info only. Rebuild with
+  `node tools/build-matchups.js --fetch <dir> [days]` then `node tools/build-matchups.js <dir>` (Node needs
+  `NODE_USE_ENV_PROXY=1` behind a proxy). The explorer stops queries after ~15 s, so the fetch reads raw matches in
+  small id ranges and counts them locally; the app no longer refreshes heroes from the explorer at runtime.
 - 👎 on a suggestion posts to `/api/feedback` and is stored in `feedback.json`; `/api/diagnostics` includes the
   last 40 entries. Use them to fix wrong advice.
 - `src/coach/skills.js` – skill order / talent / neutral item stats from OpenDota explorer rows, and the live advice.

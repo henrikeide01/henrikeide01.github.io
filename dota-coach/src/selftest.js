@@ -63,6 +63,11 @@ try {
   const { buildMatchupIndex, pairStats } = await import('./coach/matchups.js');
   const mu = buildMatchupIndex(JSON.parse(fs.readFileSync(path.join(root, 'data/matchups.json'), 'utf8')));
   if (!mu || mu.ids.length < 100 || !(pairStats(mu, 1, 44, 5)?.games > 0)) fail('matchup-dataene mangler');
+  // The win-chance model: synergy numbers, fitted weights, and a sensible answer for a real draft.
+  const { bracketModel, winChance } = await import('./coach/winmodel.js');
+  const wm = bracketModel(mu, 5);
+  const wc = wm && winChance(wm, [1, 2], [44, 5]);
+  if (!wm?.hasSynergy || !mu.model?.weights || !(wc?.p > 0.05 && wc.p < 0.95)) fail('vinnersjanse-modellen mangler');
   for (const page of ['/', '/overlay.html', '/js/dashboard.js', '/api/status']) {
     const res = await fetch(`http://127.0.0.1:${srv.port}${page}`);
     if (!res.ok) fail(`${page} svarte ${res.status}`);

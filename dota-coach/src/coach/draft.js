@@ -3,6 +3,7 @@ import { positionsFor } from '../../data/positions.js';
 import { synergiesWith } from '../../data/synergy.js';
 import { knownMatchups } from './counters.js';
 import { pairStats, counterRisk } from './matchups.js';
+import { bracketModel, winChance, gradeOf, groupName } from './winmodel.js';
 
 export const BRACKETS = { 1: 'Herald', 2: 'Guardian', 3: 'Crusader', 4: 'Archon', 5: 'Legend', 6: 'Ancient', 7: 'Divine', 8: 'Immortal' };
 
@@ -170,7 +171,166 @@ const KNOWN_BAD = 2;
 // Pick suggestions: meta in the bracket + counters against the enemies (pro matchups and known counters) + what
 // the team lacks + known combos with the allies. Banned and picked heroes are left out. Every row carries the
 // parts of its score (`parts`), so the page can show why it is there.
-export function suggestHeroes({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], enemies = [], bans = [], role = 0, bracket = 5, limit = 12, kb, pool = null }) {
+export function suggestHeroes(opts) {
+  const m = opts.pub?.index ? bracketModel(opts.pub.index, opts.pub.bracket) : null;
+  return m ? suggestByModel({ ...opts, m }) : suggestByScore(opts);
+}
+
+// ---------- Win-chance ranking (public ranked matches) ----------
+// Like dotapicks.com: every candidate is ranked by how much it raises your team's win chance (src/coach/winmodel.js),
+// which adds up its edge against each enemy, its synergy with each ally and its own win rate, all from public
+// ranked matches in your bracket. Nothing else changes the order: known counters, combos and what the team lacks
+// are shown next to the numbers, so you can judge them yourself.
+
+// A hero counts for a role when the role is one of its two main positions (or it is in your hero grid for it).
+const MAX_POS_INDEX = 1;
+// Below this many games on average behind a pick's numbers, it is marked "Få kamper".
+const FEW_GAMES = 50;
+const fmtSigned = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1).replace('.', ',')}`;
+
+// The draft's win chance for your side, with a letter grade. null before anyone is picked.
+export function draftWinChance(pub, allies = [], enemies = []) {
+  const m = pub?.index ? bracketModel(pub.index, pub.bracket) : null;
+  const us = allies.filter(Boolean).map((h) => h.id);
+  const them = enemies.filter(Boolean).map((h) => h.id);
+  if (!m || (!us.length && !them.length)) return null;
+  const r = winChance(m, us, them);
+  // How far from 50 % each input moves the win chance (points, adding up to p − 50).
+  const xs = r.x.counter + r.x.synergy + r.x.winrate;
+  const part = (k) => (Math.abs(xs) > 1e-9 ? ((r.p - 0.5) * 100 * r.x[k]) / xs : 0);
+  return {
+    p: r.p,
+    grade: gradeOf(m, r.p),
+    picked: r.picked,
+    features: r.features,
+    parts: { matchups: part('counter'), synergy: part('synergy'), winrate: part('winrate') },
+    group: groupName(pub.bracket),
+    model: pub.index.info?.model || null,
+  };
+}
+
+function suggestByModel({ heroes, stats = new Map(), m, pub, allies = [], enemies = [], bans = [], role = 0, bracket = 5, limit = 12, kb, pool = null }) {
+  allies = allies.filter(Boolean);
+  enemies = enemies.filter(Boolean);
+  const taken = new Set([...allies, ...enemies, ...bans.filter(Boolean)].map((h) => h.name));
+  const tiers = new Map(tierList(heroes, stats, { bracket, role: 0 }).map((t) => [t.name, t]));
+  const needs = teamNeeds(allies, role);
+  const allyNames = allies.map((h) => h.name);
+  const allyDname = new Map(allies.map((h) => [h.name, h.dname]));
+  const us = allies.map((h) => h.id);
+  const them = enemies.map((h) => h.id);
+  const base = winChance(m, us, them);
+  const open = Math.max(0, 5 - enemies.length);
+  const byId = new Map(heroes.map((h) => [h.id, h]));
+  const group = groupName(pub?.bracket ?? bracket);
+  // "Lett å countre" only for heroes clearly easier to counter than most (worst matchups among popular heroes).
+  // The candidates: not taken, played in the role (or in your hero grid for it), with games in the data.
+  const candidates = heroes.filter((h) => {
+    if (taken.has(h.name) || !m.hero(h.id)?.games) return false;
+    const posIdx = role ? positionsFor(h).indexOf(Number(role)) : 0;
+    return !role || pool?.has(h.name) || (posIdx !== -1 && posIdx <= MAX_POS_INDEX);
+  });
+  // Compared with the other candidates for the role (carries are easier to counter than supports).
+  let riskCut = -Infinity;
+  if (open >= 3 && pub?.index) {
+    const all = candidates.map((h) => counterRisk(pub.index, h.id, pub.bracket)?.mean).filter((x) => x != null).sort((a, b) => a - b);
+    riskCut = all.length ? all[Math.floor(all.length * 0.25)] : -Infinity;
+  }
+
+  const rows = [];
+  for (const h of candidates) {
+    const mine = !!pool?.has(h.name);
+    const hs = m.hero(h.id);
+    const after = winChance(m, [...us, h.id], them);
+    const delta = (after.p - base.p) * 100;
+    // Split the change into its three inputs (in points of win chance, adding up to `delta`).
+    const dx = { counter: after.x.counter - base.x.counter, synergy: after.x.synergy - base.x.synergy, winrate: after.x.winrate - base.x.winrate };
+    const dsum = dx.counter + dx.synergy + dx.winrate;
+    const share = (k) => (Math.abs(dsum) > 1e-9 ? (delta * dx[k]) / dsum : 0);
+
+    const vs = enemies.map((e) => {
+      const r = m.vs(h.id, e.id) || { games: 0, wr: null, edge: 0 };
+      return { name: e.name, dname: e.dname, adv: r.edge, edge: r.edge, wr: r.wr, expected: r.expected, games: r.games, source: 'public' };
+    });
+    const withAllies = allies.map((a) => {
+      const r = m.with(h.id, a.id) || { games: 0, wr: null, edge: 0 };
+      return { name: a.name, dname: a.dname, edge: r.edge, wr: r.wr, expected: r.expected, games: r.games };
+    });
+    const counted = [...vs, ...(m.hasSynergy ? withAllies : [])];
+    const avgGames = counted.length ? counted.reduce((s, x) => s + x.games, 0) / counted.length : hs.games;
+    const fewGames = avgGames < FEW_GAMES;
+    const known = knownMatchups(h, enemies, kb);
+    const comp = compositionScore(h, needs, allies.length);
+    const combos = synergiesWith(h.name, allyNames).map((x) => ({ ...x, dname: allyDname.get(x.ally) || x.ally }));
+    const risk = open >= 3 && pub?.index ? counterRisk(pub.index, h.id, pub.bracket) : null;
+    const hardCounters = risk && risk.mean <= riskCut ? risk.worst.filter((x) => x.adv <= -2).map((x) => ({ name: byId.get(x.id)?.name, dname: byId.get(x.id)?.dname, adv: x.adv, games: x.games })).filter((x) => x.name) : [];
+
+    const good = vs.filter((a) => a.edge >= 1.5).sort((a, b) => b.edge - a.edge).slice(0, 3);
+    const bad = vs.filter((a) => a.edge <= -1.5).sort((a, b) => a.edge - b.edge).slice(0, 2);
+    const goodWith = withAllies.filter((a) => a.edge >= 1.5).sort((a, b) => b.edge - a.edge).slice(0, 2);
+
+    const reasons = [];
+    if (good.length) reasons.push({ text: `Sterk mot ${good.slice(0, 2).map((g) => `${g.dname} ${fmtSigned(g.edge)}`).join(', ')}`, kind: 'pos' });
+    if (goodWith.length) reasons.push({ text: `God med ${goodWith.map((g) => `${g.dname} ${fmtSigned(g.edge)}`).join(', ')}`, kind: 'pos' });
+    if (bad.length) reasons.push({ text: `Svak mot ${bad.map((b) => `${b.dname} ${fmtSigned(b.edge)}`).join(', ')}`, kind: 'neg' });
+    const knownOnly = known.good.filter((k) => !good.some((g) => g.name === k.name));
+    if (knownOnly.length) reasons.push({ text: `Kjent counter mot ${joinNames(knownOnly.slice(0, 2).map((g) => g.dname))}`, kind: 'info' });
+    if (reasons.filter((x) => x.kind === 'pos').length === 0) reasons.push({ text: `${pct(hs.wr)} seier i ${group}`, kind: 'info' });
+    if (hardCounters.length && open >= 3) reasons.push({ text: `Lett å countre (${joinNames(hardCounters.slice(0, 2).map((x) => x.dname))})`, kind: 'neg' });
+    if (fewGames) reasons.push({ text: 'Få kamper', kind: 'info' });
+    if (mine) reasons.push({ text: 'En av dine heroer', kind: 'info' });
+
+    const t = tiers.get(h.name);
+    rows.push({
+      name: h.name,
+      dname: h.dname,
+      id: h.id,
+      model: true,
+      score: delta,
+      delta,
+      winAfter: after.p,
+      tier: t?.tier || '?',
+      winrate: hs.wr,
+      picks: hs.games,
+      pickShare: hs.share * 10,
+      vs,
+      with: withAllies,
+      fewGames,
+      avgGames,
+      synergy: combos.map((x) => ({ name: x.ally, dname: x.dname, why: x.why, bonus: x.bonus })),
+      fills: comp.fills.map((n) => n.id),
+      fillsText: comp.fills.map((n) => n.label),
+      reasons: reasons.slice(0, 4),
+      good,
+      bad,
+      knownGood: known.good,
+      knownBad: known.bad,
+      parts: { matchups: share('counter'), synergy: share('synergy'), winrate: share('winrate') },
+      counterSum: vs.reduce((s, x) => s + x.edge, 0),
+      mine,
+      hardCounters,
+      open,
+      positions: positionsFor(h),
+    });
+  }
+  rows.sort((a, b) => b.score - a.score);
+  // Picks to avoid: heroes people play in your role that lose to this enemy lineup.
+  const avoid = enemies.length
+    ? rows
+        .filter((r) => r.counterSum <= -3 && r.pickShare >= 0.03)
+        .sort((a, b) => a.counterSum - b.counterSum)
+        .slice(0, 5)
+    : [];
+  return {
+    picks: rows.slice(0, limit),
+    avoid,
+    needs: needs.map(({ id, label }) => ({ id, label })),
+    winChance: draftWinChance(pub, allies, enemies),
+    group,
+  };
+}
+
+function suggestByScore({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], enemies = [], bans = [], role = 0, bracket = 5, limit = 12, kb, pool = null }) {
   allies = allies.filter(Boolean);
   enemies = enemies.filter(Boolean);
   const taken = new Set([...allies, ...enemies, ...bans.filter(Boolean)].map((h) => h.name));
@@ -288,7 +448,58 @@ const LANE_OPPONENTS = { 1: [3, 4], 2: [2], 3: [1, 5], 4: [1, 5], 5: [3, 4] };
 // Heroes worth banning: strong in the bracket and good against our team so far (the allies' and your own
 // matchups, read the other way round). With nobody on our team yet: the strongest meta heroes you would
 // meet in your lane, weighted a little by how often they are picked.
-export function suggestBans({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], ownHero = null, enemies = [], bans = [], role = 0, bracket = 5, limit = 5, kb, usualBans = null }) {
+export function suggestBans(opts) {
+  const m = opts.pub?.index ? bracketModel(opts.pub.index, opts.pub.bracket) : null;
+  return m ? bansByModel({ ...opts, m }) : bansByScore(opts);
+}
+
+// A ban is worth what the hero would add to the enemy's win chance (the same model as the picks), weighted by
+// how often it is picked in your bracket: banning a hero nobody plays does nothing.
+const AVG_SHARE = 10 / 125;
+function bansByModel({ heroes, stats = new Map(), m, pub, allies = [], ownHero = null, enemies = [], bans = [], role = 0, bracket = 5, limit = 5, usualBans = null }) {
+  const team = [...allies, ownHero].filter(Boolean);
+  enemies = enemies.filter(Boolean);
+  const taken = new Set([...team, ...enemies, ...bans.filter(Boolean)].map((h) => h.name));
+  const tiers = new Map(tierList(heroes, stats, { bracket, role: 0 }).map((t) => [t.name, t]));
+  const us = team.map((h) => h.id);
+  const them = enemies.map((h) => h.id);
+  const base = winChance(m, them, us).p;
+  const opp = LANE_OPPONENTS[Number(role)] || [];
+  const group = groupName(pub?.bracket ?? bracket);
+  const rows = [];
+  for (const h of heroes) {
+    if (taken.has(h.name)) continue;
+    const hs = m.hero(h.id);
+    if (!hs || hs.share < 0.015) continue;
+    const delta = (winChance(m, [...them, h.id], us).p - base) * 100;
+    const usual = !!usualBans?.has(h.name);
+    const lane = !team.length && opp.includes(positionsFor(h)[0]);
+    const likely = Math.min(1.5, Math.sqrt(hs.share / AVG_SHARE));
+    const score = delta * likely * (usual ? 1.3 : 1) * (lane ? 1.15 : 1);
+    if (delta <= 0 && !usual) continue;
+    const reasons = [];
+    const strong = team
+      .map((a) => ({ a, r: m.vs(h.id, a.id) }))
+      .filter((x) => x.r && x.r.edge >= 1.5)
+      .sort((x, y) => y.r.edge - x.r.edge)
+      .slice(0, 2);
+    if (strong.length) reasons.push(`Sterk mot ${strong.map((x) => `${x.a.dname} ${fmtSigned(x.r.edge)}`).join(', ')}`);
+    const friends = enemies
+      .map((e) => ({ e, r: m.with(h.id, e.id) }))
+      .filter((x) => x.r && x.r.edge >= 1.5)
+      .sort((x, y) => y.r.edge - x.r.edge)
+      .slice(0, 1);
+    if (friends.length) reasons.push(`God med ${friends.map((x) => `${x.e.dname} ${fmtSigned(x.r.edge)}`).join(', ')} (fiende)`);
+    reasons.push(`${pct(hs.wr)} seier, i ${Math.round(hs.share * 1000) / 10} % av kampene`.replace('.', ','));
+    if (lane) reasons.push('Møter deg ofte i lanen');
+    if (usual) reasons.push('På ban-lista di');
+    const t = tiers.get(h.name);
+    rows.push({ name: h.name, dname: h.dname, id: h.id, tier: t?.tier || '?', winrate: hs.wr, share: hs.share, delta, score, threat: delta, reasons, model: true, group });
+  }
+  return rows.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+function bansByScore({ heroes, stats = new Map(), matchups = new Map(), pub = null, allies = [], ownHero = null, enemies = [], bans = [], role = 0, bracket = 5, limit = 5, kb, usualBans = null }) {
   const team = [...allies, ownHero].filter(Boolean);
   const taken = new Set([...team, ...enemies, ...bans].filter(Boolean).map((h) => h.name));
   const tiers = tierList(heroes, stats, { bracket, role: 0 });

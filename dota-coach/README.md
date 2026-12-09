@@ -116,7 +116,7 @@ Du ser alltid hvorfor, f.eks. «+25 Nytt powerspike: Battle Fury» og «−20 Ul
 Appen leser hero-griden din i Dota (*Heroes → Grid*). Kategorier som heter **Carry**, **Mid**, **Offlane**, **Soft support**, **Hard support** (eller **Support**) og **Bans** brukes slik:
 
 - Under *Draft-hjelp* og i overlayet kommer **Beste av dine heroer** først, for rollen du har valgt, med de samme tallene og «Hvorfor?».
-- Heroene dine får litt ekstra i scoren (+2), og heroene i **Bans** prioriteres blant ban-forslagene.
+- Heroene dine vises øverst og merkes **din** (de kan også stå utenfor de vanlige posisjonene sine), og heroene i **Bans** prioriteres blant ban-forslagene.
 - Under *Oppsett* ser du hvilken grid appen fant, og hvor mange heroer den har per rolle.
 
 ## Fiendene i draften
@@ -131,19 +131,26 @@ Gjenkjenningen virker best når Dota står i *Borderless Window*. Bommer den, tr
 
 ## Hvor kommer forslagene fra? (og hvorfor de er der)
 
-Hvert forslag sier hvorfor det står der. Under *Draft-hjelp* har hver pick en **Hvorfor?**-knapp som viser scoren del for del:
+Draft-hjelpen virker som [dotapicks.com](https://dotapicks.com/): hver hero rangeres etter **hvor mye vinnersjansen til laget ditt endres** hvis dere picker den, f.eks. **+4,2 %**. Tallet bygger på tre ting fra offentlige rankede kamper i ranken din (to og to ranker slått sammen, f.eks. Legend–Ancient):
 
-| Del | Hva den betyr | Kilde |
-|---|---|---|
-| **Meta** | Vinnerraten til helten i ranken din, opptil ±3 poeng | Offentlige kamper (OpenDota) |
-| **Matchups** | Hvor mange prosentpoeng oftere helten vinner mot hver fiende enn heroenes vanlige vinnerrate tilsier, med vinnerrate og antall kamper ved tallet. Få kamper tar med nabo-rankene og trekker tallet mot 0. | Offentlige rankede kamper i ranken din den siste uka (OpenDota, de samme kampene Dotabuff viser tall fra) |
-| **Counter** | Kjente counters, med evnen som gjør jobben, f.eks. «Counter Helix treffer alle illusjonene». +2 per fiende, −2 når en fiende countrer helten. | Dota Coach sin kunnskapsbase for 7.42 |
-| **Laget** | Det laget mangler: initiering, stuns, frontlinje, waveclear og så videre | Draften |
-| **Kombo** | Kjente kombinasjoner med lagkameratene | Dota Coach |
+| Del | Hva den betyr |
+|---|---|
+| **Matchups** | For hver fiende: hvor mange prosentpoeng oftere helten vinner mot den enn de to heroenes vanlige vinnerrate tilsier. Står som tall ved fiendens portrett (+3,1 / −2,0). |
+| **Synergi** | Det samme for lagkameratene: hvor mye bedre de to gjør det sammen enn forventet. Står etter «med». |
+| **Vinnerrate** | Hvor ofte helten vinner i ranken din. |
+
+- Hvert tall ganges med n / (n + 200), der n er antall kamper bak. Tall fra få kamper trekkes mot 0, og snitt under 50 kamper merkes **Få kamper**. Hold musa over et tall for å se vinnerrate og antall kamper.
+- Hvor mye de tre delene teller, er tilpasset på ekte kamper og sjekket på nesten én million nyere kamper modellen ikke har sett. Den treffer bedre enn tallene dotapicks oppgir (AUC 0,61 mot 0,59, myntkast er 0,5), men draften avgjør bare en del av kampen.
+- **Vinnersjanse** øverst viser hele draften så langt, med karakter (A+ til F) sammenlignet med ekte drafter. Heroer som ikke er valgt ennå regnes som gjennomsnittlige.
+- **Hvorfor?** viser hver del i prosentpoeng vinnersjanse, med vinnerrate, forventet vinnerrate og antall kamper for hver fiende og lagkamerat.
+- Kjente counters fra kunnskapsbasen («Counter Helix treffer alle illusjonene»), kjente kombos, det laget mangler og «Lett å countre» vises som info, men endrer ikke rekkefølgen.
+- **Bans**: heroene som ville økt fiendens vinnersjanse mest, vektet med hvor ofte de blir picket i ranken din.
+- **Unngå**: heroer folk spiller i rollen din som taper mot akkurat disse fiendene.
+- Bare heroer som spilles i rollen din (de to vanligste posisjonene deres) foreslås, pluss dine egne heroer fra hero-griden.
 
 Under **Meta** ser du vinnerrate, pick-rate og antall kamper for hver hero i ranken din. Klikker du på en hero, ser du hvem den er sterkest og svakest mot, med tall.
 
-Matchup-tallene følger med appen (rundt 2,9 millioner kamper) og oppdateres av seg selv fra OpenDota for heroene i draften din, høyst hver tredje dag. Forslagene venter aldri på dette. Dotabuff har ingen åpen tilgang til dataene sine, men de bygger på de samme offentlige kampene.
+Tallene følger med appen (rundt 3,3 millioner rankede kamper fra patch 7.42) og blir oppdatert med appoppdateringene. Dotabuff har ingen åpen tilgang til dataene sine, men de bygger på de samme offentlige kampene.
 
 **Items mot fiendene** (*Mot fiendelaget*, *Kjøp nå* og *Draft-hjelp*) kommer fra den samme kunnskapsbasen. For alle 127 heroene står det hva som virker mot dem og hvorfor, og hver påstand er sjekket mot evne- og item-beskrivelsene i 7.42 (BKB bare mot ting som ikke går gjennom BKB, Linken's bare mot målrettede evner, og så videre). Listen tilpasses deg:
 

@@ -1,7 +1,14 @@
 {
-  "version": "1.9.0",
-  "date": "2026-12-01",
+  "version": "1.10.0",
+  "date": "2026-12-09",
   "changes": [
+    {
+      "version": "1.10.0",
+      "date": "2026-12-09",
+      "notes": [
+        "Ny draft-hjelp etter modell fra dotapicks.com: hver hero rangeres etter hvor mye vinnersjansen til laget endres (f.eks. +4,2 %), med tall mot hver fiende og sammen med hver lagkamerat. Vinnersjanse og karakter for hele draften. Ferske tall fra 3,3 millioner rankede 7.42-kamper, nå også synergi. Modellen er sjekket på nesten én million kamper den ikke har sett. Bans etter hvor mye heroen ville hjulpet fienden."
+      ]
+    },
     {
       "version": "1.9.0",
       "date": "2026-12-01",

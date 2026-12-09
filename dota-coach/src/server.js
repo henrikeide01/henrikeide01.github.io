@@ -14,7 +14,7 @@ import { ItemDb, buildFromPopularity } from './coach/items.js';
 import { tierList, suggestHeroes, suggestBans, parseGsiDraft, compactDraftSample, needsText, BRACKETS } from './coach/draft.js';
 import { situationalItems, enemyTips } from './coach/situational.js';
 import { enemyBreakdown } from './coach/counters.js';
-import { buildMatchupIndex, overlayHero, publicMatchupSql, bestAndWorst, heroTotals } from './coach/matchups.js';
+import { buildMatchupIndex, bestAndWorst, heroTotals } from './coach/matchups.js';
 import { analyzeMatch, enrichFromOpenDota, trends } from './coach/analysis.js';
 import { computeHeroSkills } from './coach/skills.js';
 import { gsiConfig, install as installGsiConfig, findDota, steamRoots } from './setup.js';
@@ -150,25 +150,13 @@ export async function startServer(opts = {}) {
   const matchupCache = new Map();
   const matchupPending = new Map(); // name -> promise
   const matchupFailedAt = new Map(); // name -> time of the last failure (tried again after a minute)
-  // Public ranked matches (the main source): a snapshot shipped with the app, refreshed per hero from the
-  // OpenDota explorer in the background (cached three days). The suggestions never wait for the refresh.
+  // Public ranked matches (the main source): a snapshot shipped with the app and updated with app updates
+  // (tools/build-matchups.js). The OpenDota explorer stops queries after ~15 s now, too short to refresh a hero.
   let publicIndex = null;
   try {
     publicIndex = buildMatchupIndex(readJson('data/matchups.json'));
   } catch (err) {
     log(`Fant ingen matchup-data fra offentlige kamper: ${err.message}`);
-  }
-  const publicRefreshed = new Map(); // name -> time of the last refresh attempt
-  function refreshPublic(n) {
-    const h = heroes.get(n);
-    if (!h || opts.fixturesDir || Date.now() - (publicRefreshed.get(n) || 0) < 10 * 60000) return;
-    publicRefreshed.set(n, Date.now());
-    od.publicMatchups(h.id, publicMatchupSql(h.id))
-      .then((rows) => {
-        publicIndex = overlayHero(publicIndex, h.id, rows);
-        scheduleDraftHelp();
-      })
-      .catch((err) => log(`Klarte ikke å oppdatere matchups for ${n} (bruker de lagrede tallene): ${err.message}`));
   }
   // The player's hero pool from Dota's hero grid file (re-read every few minutes; tests pass opts.heroGridFile).
   let heroPool = null;
@@ -188,10 +176,7 @@ export async function startServer(opts = {}) {
   const pub = (bracket) => (publicIndex ? { index: publicIndex, bracket: Number(bracket) || settings.bracket } : null);
   function preloadMatchups(names) {
     for (const n of names) {
-      if (n && publicIndex?.pos.has(heroes.get(n)?.id)) {
-        refreshPublic(n);
-        continue;
-      }
+      if (n && publicIndex?.pos.has(heroes.get(n)?.id)) continue;
       if (!n || matchupCache.has(n) || matchupPending.has(n) || !heroes.has(n)) continue;
       if (Date.now() - (matchupFailedAt.get(n) || 0) < 60000) continue;
       const job = od
@@ -775,6 +760,8 @@ export async function startServer(opts = {}) {
         tier: p.tier,
         winrate: p.winrate,
         reasons: (p.reasons || []).slice(0, 3),
+        model: !!p.model,
+        delta: p.delta,
         good: (p.good || []).slice(0, 2).map((x) => x.dname),
         bad: (p.bad || []).slice(0, 2).map((x) => x.dname),
       });
@@ -785,7 +772,8 @@ export async function startServer(opts = {}) {
         poolPicks: (res.poolPicks || []).slice(0, 4).map(slim),
         pool: res.pool,
         avoid: (res.avoid || []).slice(0, 3).map(slim),
-        bans: res.bans.slice(0, 4).map((b) => ({ name: b.name, dname: b.dname, tier: b.tier, reasons: b.reasons.slice(0, 2) })),
+        bans: res.bans.slice(0, 4).map((b) => ({ name: b.name, dname: b.dname, tier: b.tier, model: !!b.model, delta: b.delta, reasons: b.reasons.slice(0, 2) })),
+        winChance: res.winChance ? { p: res.winChance.p, grade: res.winChance.grade, picked: res.winChance.picked } : null,
         // Ban suggestions matter while bans are made: Dota says so (captains mode), or nobody has picked yet
         // (ranked All Pick bans before anyone picks).
         banPhase: inHeroSelection() && (draft.gsiPick === false || (draft.gsiPick !== true && !draft.allies.length && !draft.enemies.length && !draft.ownHero)),
@@ -872,7 +860,6 @@ export async function startServer(opts = {}) {
       const hero = heroes.get(name);
       let matchups = null;
       if (publicIndex?.pos.has(hero.id)) {
-        refreshPublic(name);
         const byId = new Map([...heroes.values()].map((h) => [h.id, h]));
         const row = (x) => ({ name: byId.get(x.id)?.name, dname: byId.get(x.id)?.dname, adv: x.adv, wr: x.wr, games: x.games });
         const bw = bestAndWorst(publicIndex, hero.id, bracket, { limit: 8 });

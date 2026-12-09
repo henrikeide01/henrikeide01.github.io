@@ -71,6 +71,8 @@ function reasonLine(r) {
   return parts.map((x) => `<span class="${x.kind === 'neg' ? 'neg' : x.kind === 'pos' ? 'pos' : ''}">${esc(x.text)}</span>`).join(' · ');
 }
 
+const fmtDelta = (v) => `${v >= 0.05 ? '+' : v <= -0.05 ? '−' : '±'}${Math.abs(v).toFixed(1).replace('.', ',')} %`;
+
 function renderDraft(el, dh) {
   const part = layout(
     el,
@@ -78,7 +80,12 @@ function renderDraft(el, dh) {
     '<div data-p="me"></div><div data-p="needs"></div><div class="ovd-h" data-p="bansHead"></div><div class="ovd-list" data-p="bans"></div><div class="ovd-h" data-p="picksHead"></div><div class="ovd-list" data-p="picks"></div><div class="ovd-teams" data-p="teams"></div>',
   );
   patch(part('me'), dh.ownHero ? `<div class="ovd-me">${heroImg(dh.ownHero.name, dh.ownHero.dname, 'xxs')}<span>Du har valgt <b>${esc(dh.ownHero.dname)}</b></span></div>` : '');
-  patch(part('needs'), dh.needsText ? `<div class="ovd-needs">⚠️ ${esc(dh.needsText.replace(/^Laget mangler /, 'Laget mangler: '))}</div>` : '');
+  const wc = dh.winChance;
+  patch(
+    part('needs'),
+    (wc ? `<div class="ovd-win">Vinnersjanse <b>${(wc.p * 100).toFixed(1).replace('.', ',')} %</b> <span class="ovd-grade">${esc(wc.grade)}</span></div>` : '') +
+      (dh.needsText ? `<div class="ovd-needs">⚠️ ${esc(dh.needsText.replace(/^Laget mangler /, 'Laget mangler: '))}</div>` : ''),
+  );
 
   const bans = dh.banPhase ? (dh.bans || []).slice(0, 3) : [];
   patch(part('bansHead'), bans.length ? 'Foreslåtte bans' : '');
@@ -86,7 +93,7 @@ function renderDraft(el, dh) {
     part('bans'),
     bans,
     (b) => `ban:${b.name}`,
-    (b) => `${heroImg(b.name, b.dname, 'xs')}<div><b>${esc(b.dname)}</b> <span class="tier ${esc(b.tier)}">${esc(b.tier)}</span><div class="ov-sub">${reasonLine(b)}</div></div>`,
+    (b) => `${heroImg(b.name, b.dname, 'xs')}<div><b>${esc(b.dname)}</b> ${b.model ? '' : `<span class="tier ${esc(b.tier)}">${esc(b.tier)}</span>`}<div class="ov-sub">${reasonLine(b)}</div></div>`,
     () => 'ov-pick ban',
   );
 
@@ -101,7 +108,8 @@ function renderDraft(el, dh) {
     part('picks'),
     picks,
     (r) => r.name,
-    (r) => `${heroImg(r.name, r.dname, 'xs')}<div><b>${esc(r.dname)}</b> <span class="tier ${esc(r.tier)}">${esc(r.tier)}</span>${ownNames.has(r.name) ? ' <span class="ov-mine">din</span>' : ''}<div class="ov-sub">${reasonLine(r)}</div></div>`,
+    (r) =>
+      `${heroImg(r.name, r.dname, 'xs')}<div><b>${esc(r.dname)}</b> ${r.model ? `<span class="ov-delta ${r.delta >= 0.05 ? 'pos' : r.delta <= -0.05 ? 'neg' : ''}">${fmtDelta(r.delta)}</span>` : `<span class="tier ${esc(r.tier)}">${esc(r.tier)}</span>`}${ownNames.has(r.name) ? ' <span class="ov-mine">din</span>' : ''}<div class="ov-sub">${reasonLine(r)}</div></div>`,
     () => 'ov-pick',
   );
 

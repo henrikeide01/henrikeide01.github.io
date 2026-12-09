@@ -118,7 +118,11 @@ test('draft: public matchups drive the counter score and carry the numbers', () 
   assert.equal(v.name, 'phantom_assassin');
   assert.equal(v.source, 'public');
   assert.equal(v.games, 4000);
-  assert.ok(res.picks[0].parts.matchups > 5);
+  // 60 % where 50 % was expected, 4000 games: 10 points shrunk by 4000 / 4200.
+  assert.ok(v.edge > 9 && v.edge < 10, `edge ${v.edge}`);
+  assert.ok(res.picks[0].model);
+  assert.ok(res.picks[0].delta > 0 && res.picks[0].parts.matchups > 0.3, `delta ${res.picks[0].delta}`);
+  assert.ok(Math.abs(res.picks[0].parts.matchups + res.picks[0].parts.synergy + res.picks[0].parts.winrate - res.picks[0].delta) < 1e-9, 'the parts add up');
 });
 
 test('the shipped snapshot covers every hero and every bracket', () => {
@@ -154,8 +158,9 @@ test('counter risk: worst matchups among popular heroes, and it only counts whil
   assert.ok(r.mean < 0);
   const flat = new Map(heroList.map((h) => [h.name, { '5_pick': 1000, '5_win': 500 }]));
   const pub = { index: idx, bracket: 5 };
-  const blind = suggestHeroes({ heroes: heroList, stats: flat, enemies: [], role: 1, bracket: 5, pub, kb: {} });
-  assert.ok(blind.picks.some((p) => p.parts.blind !== 0));
+  const blind = suggestHeroes({ heroes: heroList, stats: flat, enemies: [], role: 1, bracket: 5, pub, kb: {}, limit: 200 });
+  const marked = blind.picks.filter((p) => p.hardCounters.length);
+  assert.ok(marked.length > 0 && marked.length < blind.picks.length / 2, 'only the clearly easy-to-counter heroes are marked');
   const full = suggestHeroes({ heroes: heroList, stats: flat, enemies: ['axe', 'lion', 'zuus', 'riki', 'sniper'].map(H), role: 1, bracket: 5, pub, kb: {} });
-  assert.ok(full.picks.every((p) => p.parts.blind === 0), 'all five enemies known: nothing left to fear');
+  assert.ok(full.picks.every((p) => !p.hardCounters.length), 'all five enemies known: nothing left to fear');
 });

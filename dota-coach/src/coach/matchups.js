@@ -30,9 +30,25 @@ export function buildMatchupIndex(raw) {
   const brackets = new Map();
   for (const [b, d] of Object.entries(raw.brackets)) {
     if (!Array.isArray(d.g) || d.g.length !== N * N || !Array.isArray(d.w) || d.w.length !== N * N) continue;
-    brackets.set(Number(b), { t: d.t, g: Int32Array.from(d.g), w: Int32Array.from(d.w), matches: d.matches || 0 });
+    // ag/aw: games and wins of hero i with hero j on the same team (synergy), when the snapshot has them.
+    const allies = Array.isArray(d.ag) && d.ag.length === N * N && Array.isArray(d.aw) && d.aw.length === N * N;
+    brackets.set(Number(b), {
+      t: d.t,
+      g: Int32Array.from(d.g),
+      w: Int32Array.from(d.w),
+      ag: allies ? Int32Array.from(d.ag) : null,
+      aw: allies ? Int32Array.from(d.aw) : null,
+      matches: d.matches || 0,
+    });
   }
-  return { ids, pos, N, brackets, info: { from: raw.from, to: raw.to, matches: raw.matches, source: raw.source, patch: raw.patch } };
+  return {
+    ids,
+    pos,
+    N,
+    brackets,
+    model: raw.model || null,
+    info: { from: raw.from, to: raw.to, matches: raw.matches, source: raw.source, patch: raw.patch, model: raw.model ? { ...raw.model, grades: undefined } : null },
+  };
 }
 
 // Explorer rows for one hero ([bracket, opponentId, games, wins], opponent 0 = the hero's own totals), laid over
@@ -42,7 +58,7 @@ export function overlayHero(index, heroId, rows) {
   const i = index.pos.get(Number(heroId));
   const N = index.N;
   const brackets = new Map();
-  for (const [b, d] of index.brackets) brackets.set(b, { t: d.t.map((x) => [...x]), g: Int32Array.from(d.g), w: Int32Array.from(d.w), matches: d.matches });
+  for (const [b, d] of index.brackets) brackets.set(b, { ...d, t: d.t.map((x) => [...x]), g: Int32Array.from(d.g), w: Int32Array.from(d.w) });
   const touched = new Set();
   for (const r of rows) {
     const [b, opp, games, wins] = r.map(Number);

@@ -126,3 +126,9 @@ body.map-page.edit .ov-edit-hint { display: block; }
 .ovd-pending .ovd-heads { opacity: 0.6; }
 .ovd-pending .ovd-src { color: #e7b54a; }
 .ov-mine { font-size: 10px; font-weight: 700; color: #e7b54a; border: 1px solid rgba(231,181,74,.5); border-radius: 4px; padding: 0 4px; }
+.ov-delta { font-family: var(--mono, monospace); font-size: 12px; font-weight: 700; }
+.ov-delta.pos { color: #3fbf6a; }
+.ov-delta.neg { color: #f0584e; }
+.ovd-win { padding: 3px 8px; font-size: 12.5px; }
+.ovd-win b { font-family: var(--mono, monospace); }
+.ovd-grade { display: inline-block; min-width: 20px; text-align: center; font-weight: 800; font-size: 11px; background: #5aa6ff; color: #0a0d12; border-radius: 4px; padding: 0 4px; margin-left: 4px; }

@@ -1376,8 +1376,88 @@ function whyPickHtml(r) {
   return `<details class="wp" ${keepOpen(`why-${r.name}`)}><summary>Hvorfor? Score ${fmtPP(r.score)}</summary>${rows.join('')}</details>`;
 }
 
+// ---- Win-chance suggestions (public ranked matches, like dotapicks.com) ----
+const fmtSigned = (v) => `${v >= 0.05 ? '+' : v <= -0.05 ? '−' : '±'}${Math.abs(v).toFixed(1).replace('.', ',')}`;
+const edgeCls = (v) => (v >= 1 ? 'pos' : v <= -1 ? 'neg' : '');
+// One number chip: a hero portrait and the edge, with the games behind it in the tooltip.
+function edgeChip(v, kind) {
+  const what = kind === 'with' ? `sammen med ${v.dname}` : `mot ${v.dname}`;
+  const title = v.games
+    ? `${what}: vinner ${fmtPct(v.wr)} av ${games(v.games)}, forventet ${fmtPct(v.expected ?? 0.5)} ut fra heroenes vinnerrate`
+    : `${what}: ingen kamper i dataene`;
+  return `<span class="vchip ${edgeCls(v.edge)}${v.games && v.games < 50 ? ' few' : ''}" title="${esc(title)}">${heroImg(v.name, v.dname, 'xxs')}<b>${fmtSigned(v.edge)}</b></span>`;
+}
+const edgeChips = (r) =>
+  (r.vs || []).length || (r.with || []).length
+    ? `<div class="vchips">${(r.vs || []).map((v) => edgeChip(v, 'vs')).join('')}${(r.with || []).length ? `<span class="vsep">med</span>${r.with.map((v) => edgeChip(v, 'with')).join('')}` : ''}</div>`
+    : '';
+
+function whyModelHtml(r, group) {
+  const p = r.parts || {};
+  const rows = [];
+  const row = (v, label, text) => rows.push(`<div class="wp-row"><b class="${v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : ''}">${fmtSigned(v)}</b><span><span class="wp-label">${label}</span> ${text}</span></div>`);
+  const sub = (v, text) => rows.push(`<div class="wp-row wp-sub"><span></span><span>${heroImg(v.name, v.dname, 'xs')} <b class="${edgeCls(v.edge)}">${fmtSigned(v.edge)}</b> ${text}</span></div>`);
+  if ((r.vs || []).length) {
+    row(p.matchups || 0, 'Matchups:', `hvor mye oftere den vinner mot hver fiende enn vinnerratene tilsier.`);
+    for (const v of [...r.vs].sort((a, b) => b.edge - a.edge)) sub(v, `mot ${esc(v.dname)}: ${v.games ? `vinner ${fmtPct(v.wr)} av ${games(v.games)} (forventet ${fmtPct(v.expected ?? 0.5)})` : 'ingen kamper'}`);
+  }
+  if ((r.with || []).length) {
+    row(p.synergy || 0, 'Synergi:', 'hvor godt den gjør det sammen med lagkameratene.');
+    for (const v of [...r.with].sort((a, b) => b.edge - a.edge)) sub(v, `med ${esc(v.dname)}: ${v.games ? `vinner ${fmtPct(v.wr)} av ${games(v.games)} (forventet ${fmtPct(v.expected ?? 0.5)})` : 'ingen kamper'}`);
+  }
+  row(p.winrate || 0, 'Vinnerrate:', `${fmtPct(r.winrate)} seier i ${esc(group)} (${games(r.picks)}).`);
+  const info = [];
+  for (const k of r.knownGood || []) info.push(`<div class="wp-row"><span class="faint">info</span><span><span class="wp-label">Kjent counter</span> mot ${esc(k.dname)}: ${esc(k.why)}</span></div>`);
+  for (const k of r.knownBad || []) info.push(`<div class="wp-row"><span class="faint">info</span><span><span class="wp-label">Blir countret</span> av ${esc(k.dname)}: ${esc(k.why)}</span></div>`);
+  for (const x of r.synergy || []) info.push(`<div class="wp-row"><span class="faint">info</span><span><span class="wp-label">Kombo</span> med ${esc(x.dname)}: ${esc(x.why)}</span></div>`);
+  if ((r.fillsText || []).length) info.push(`<div class="wp-row"><span class="faint">info</span><span><span class="wp-label">Laget</span> får ${esc(r.fillsText.join(', '))}.</span></div>`);
+  if ((r.hardCounters || []).length) info.push(`<div class="wp-row"><span class="faint">info</span><span><span class="wp-label">Kan countres</span> av ${r.hardCounters.map((w) => `${esc(w.dname)} ${fmtSigned(w.adv)}`).join(', ')}, og fienden kan fortsatt velge dem.</span></div>`);
+  if (r.fewGames) info.push(`<div class="wp-row"><span class="faint">info</span><span><span class="wp-label">Få kamper</span> bak tallene (snitt ${Math.round(r.avgGames)}), så de er trukket mot 0.</span></div>`);
+  return `<details class="wp" ${keepOpen(`why-${r.name}`)}><summary>Hvorfor? ${fmtSigned(r.delta)} % vinnersjanse</summary>${rows.join('')}${info.length ? `<div class="wp-info">Teller ikke i tallet, men verdt å vite:</div>${info.join('')}` : ''}</details>`;
+}
+
+function pickRowModel(r, group) {
+  const tags = [r.mine ? '<span class="tag-mine">din</span>' : '', r.fewGames ? '<span class="tag-few" title="Under 50 kamper i snitt bak tallene">Få kamper</span>' : ''].join('');
+  const notes = (r.reasons || []).filter((x) => !/^(Sterk mot|God med|Svak mot|Få kamper|En av dine)/.test(x.text));
+  return `<div class="sugg">${heroImg(r.name, r.dname)}
+    <div><div class="name">${esc(r.dname)} ${tags}</div>${edgeChips(r)}${notes.length ? `<div class="why">${notes.map((x) => `<span class="${x.kind === 'neg' ? 'neg' : x.kind === 'pos' ? 'pos' : ''}">${esc(x.text)}</span>`).join(' · ')}</div>` : ''}${whyModelHtml(r, group)}</div>
+    <div class="sugg-side"><div class="score ${r.delta >= 0.05 ? 'pos' : r.delta <= -0.05 ? 'neg' : ''}" title="Endring i vinnersjansen til laget ditt hvis dere picker den (offentlige rankede kamper i ${esc(group)})">${fmtSigned(r.delta)} %</div><div class="faint" style="font-size:11px;text-align:right" title="Vinnersjansen etter picken">${fmtPct(r.winAfter)}</div>${flagBtn('pick', r.name, r.dname)}</div></div>`;
+}
+
+// The draft's win chance for your team, with a grade, and the three numbers behind it.
+function winCardHtml(wc, info) {
+  if (!wc) return '';
+  const f = wc.parts || {};
+  const m = info?.model;
+  const parts = [
+    ['Matchups', f.matchups],
+    ['Synergi', f.synergy],
+    ['Vinnerrate', f.winrate],
+  ]
+    .map(([l, v]) => `<span class="${edgeCls(v ?? 0)}">${l} ${fmtSigned(v ?? 0)} %</span>`)
+    .join(' · ');
+  return `<div class="card win-card"><div class="win-main"><span class="grade lg ${esc(wc.grade[0])}">${esc(wc.grade)}</span><div><div class="win-p">${fmtPct(wc.p)} <span class="muted">vinnersjanse</span></div><div class="muted" style="font-size:12.5px">${parts} · ${wc.picked} av 10 heroer valgt${wc.picked < 10 ? ', heroer som mangler regnes som gjennomsnittlige' : ''}</div></div></div>
+    ${m ? `<div class="faint" style="font-size:11.5px;margin-top:6px">Modellen er sjekket på ${fmtNum(m.holdout)} rankede kamper den ikke er tilpasset: AUC ${String(m.auc).replace('.', ',')} (myntkast = 0,5). Draften er bare en del av kampen.</div>` : ''}</div>`;
+}
+
 // How the suggestions are made, for players who want to know what to trust.
-const howItWorks = () => `<details class="card how" ${keepOpen('how')}><summary><b>Slik regnes forslagene ut</b></summary>
+const howItWorks = (model) =>
+  model
+    ? `<details class="card how" ${keepOpen('how')}><summary><b>Slik regnes forslagene ut</b></summary>
+  <ul>
+    <li>Hver hero rangeres etter <b>hvor mye vinnersjansen til laget ditt endres</b> hvis dere picker den. Tallet bygger på offentlige rankede kamper i ranken din (to og to ranker slått sammen, f.eks. Legend–Ancient), samme idé som dotapicks.com.</li>
+    <li><b>Matchups</b>: for hver fiende, hvor mye oftere helten vinner mot den enn de to heroenes vanlige vinnerrate tilsier. +3 betyr 3 prosentpoeng oftere enn forventet.</li>
+    <li><b>Synergi</b>: det samme for lagkameratene: hvor mye bedre de to gjør det sammen enn forventet.</li>
+    <li><b>Vinnerrate</b>: hvor ofte helten vinner i ranken din.</li>
+    <li>Hvert tall ganges med n / (n + 200), der n er antall kamper bak, så tall fra få kamper trekkes mot 0. Snitt under 50 kamper merkes «Få kamper».</li>
+    <li>Vektene på de tre tallene er tilpasset på ekte kamper og sjekket på nyere kamper modellen ikke har sett. Den er bedre enn myntkast, men draften avgjør bare en del av kampen.</li>
+    <li>Kjente counters (kunnskapsbasen), kjente kombos, det laget mangler og «Lett å countre» vises som info, men endrer ikke rekkefølgen.</li>
+    <li><b>Bans</b>: hvor mye en hero ville økt fiendens vinnersjanse, vektet med hvor ofte den blir picket i ranken din.</li>
+    <li><b>Dine heroer</b>: heroene fra hero-griden din i Dota for rollen din vises i et eget kort øverst.</li>
+  </ul>
+  <div class="faint">Ser du et forslag som er feil? Trykk 👎 ved det, så kommer det med i «Kopier diagnose» og blir rettet i neste oppdatering.</div>
+</details>`
+    : `<details class="card how" ${keepOpen('how')}><summary><b>Slik regnes forslagene ut</b></summary>
   <ul>
     <li><b>Meta</b>: vinnerraten til helten i offentlige kamper i ranken din (OpenDota). Gir opptil ±3 poeng.</li>
     <li><b>Matchups</b>: hvor ofte helten vinner mot hver fiende i offentlige rankede kamper i ranken din den siste uka (OpenDota, de samme kampene Dotabuff bruker), sammenlignet med hva heroenes vanlige vinnerrate tilsier. +3 betyr at helten vinner 3 prosentpoeng oftere mot den fienden enn forventet. Antall kamper står ved tallet. Med få kamper tas nabo-rankene med, og tallet trekkes mot 0.</li>
@@ -1392,13 +1472,21 @@ const howItWorks = () => `<details class="card how" ${keepOpen('how')}><summary>
 </details>`;
 
 function renderSuggestions(sg) {
+  const model = sg.picks.some((r) => r.model);
+  const group = sg.group || BRACKET_NAME[settings.bracket];
   const notices = [];
-  if (!sg.hasStats) notices.push('<div class="notice warn">Får ikke hentet meta fra OpenDota akkurat nå. Forslagene bygger bare på det som er lagret lokalt.</div>');
-  if (!draft.enemies.length) notices.push('<div class="notice">Legg inn fiendene, så blir forslagene tilpasset dem (counters). Til nå er listen sortert etter meta for din rolle og rank, laget ditt og bans.</div>');
+  if (!sg.hasStats && !model) notices.push('<div class="notice warn">Får ikke hentet meta fra OpenDota akkurat nå. Forslagene bygger bare på det som er lagret lokalt.</div>');
+  if (!draft.enemies.length)
+    notices.push(
+      model
+        ? '<div class="notice">Legg inn fiendene, så blir forslagene tilpasset dem. Til nå er listen sortert etter vinnerrate i rollen og ranken din (og synergi med laget ditt).</div>'
+        : '<div class="notice">Legg inn fiendene, så blir forslagene tilpasset dem (counters). Til nå er listen sortert etter meta for din rolle og rank, laget ditt og bans.</div>',
+    );
   else if (!sg.hasMatchups) notices.push(`<div class="notice warn">${sg.loading ? '<span class="spinner"></span> Henter matchup-data …' : 'Matchup-data er ikke tilgjengelig ennå.'} Forslagene bygger på meta og kjente counters så lenge.</div>`);
   if (sg.needsText) notices.push(`<div class="draft-needs">⚠️ ${esc(sg.needsText)}</div>`);
 
   const pickRow = (r) => {
+      if (r.model) return pickRowModel(r, group);
       const why = [];
       for (const k of (r.knownGood || []).slice(0, 2)) why.push(`<span class="pos">Counter mot ${esc(k.dname)}</span>`);
       const dataGood = (r.good || []).filter((g) => !(r.knownGood || []).some((k) => k.name === g.name));
@@ -1419,15 +1507,27 @@ function renderSuggestions(sg) {
     : '';
 
   const bans = (sg.bans || []).length
-    ? `<div class="card"><h3>Foreslåtte bans</h3><div class="muted" style="font-size:12.5px;margin-bottom:4px">${draft.allies.length || state?.draftHelp?.ownHero ? 'Sterke heroes i din rank som er gode mot laget ditt.' : 'De sterkeste heroene i din rank, særlig de du møter i lanen.'}</div>${sg.bans
+    ? `<div class="card"><h3>Foreslåtte bans</h3><div class="muted" style="font-size:12.5px;margin-bottom:4px">${
+        model
+          ? 'Heroene som ville økt fiendens vinnersjanse mest, vektet med hvor ofte de blir picket i ranken din.'
+          : draft.allies.length || state?.draftHelp?.ownHero
+            ? 'Sterke heroes i din rank som er gode mot laget ditt.'
+            : 'De sterkeste heroene i din rank, særlig de du møter i lanen.'
+      }</div>${sg.bans
         .slice(0, 5)
-        .map((b) => `<div class="sugg">${heroImg(b.name, b.dname)}<div><div class="name"><span class="tier ${esc(b.tier)}">${esc(b.tier)}</span> ${esc(b.dname)}</div><div class="why">${b.reasons.map(esc).join(' · ')}</div></div></div>`)
+        .map((b) =>
+          b.model
+            ? `<div class="sugg">${heroImg(b.name, b.dname)}<div><div class="name">${esc(b.dname)}</div><div class="why">${b.reasons.map(esc).join(' · ')}</div></div><div class="score neg" title="Hvor mye fiendens vinnersjanse ville økt hvis de fikk denne heroen">${fmtSigned(b.delta)} %</div></div>`
+            : `<div class="sugg">${heroImg(b.name, b.dname)}<div><div class="name"><span class="tier ${esc(b.tier)}">${esc(b.tier)}</span> ${esc(b.dname)}</div><div class="why">${b.reasons.map(esc).join(' · ')}</div></div></div>`,
+        )
         .join('')}</div>`
     : '';
 
   const avoid = sg.avoid.length
     ? `<div class="card"><h3>Unngå mot dette laget</h3>${sg.avoid
         .map((r) => {
+          if (r.model)
+            return `<div class="sugg">${heroImg(r.name, r.dname)}<div><div class="name">${esc(r.dname)}</div><div class="vchips">${r.vs.map((v) => edgeChip(v, 'vs')).join('')}</div></div><div class="score neg" title="Summen av matchupene mot fiendene">${fmtSigned(r.counterSum)}</div></div>`;
           const lines = [
             ...(r.knownBad || []).map((k) => `<div class="ci-why">${heroImg(k.name, k.dname, 'xs')}<span><b>${esc(k.dname)}:</b> ${esc(k.why)}</span></div>`),
             ...(r.bad || []).filter((b) => !(r.knownBad || []).some((k) => k.name === b.name)).map((b) => `<div class="ci-why">${heroImg(b.name, b.dname, 'xs')}<span><b>${esc(b.dname)}:</b> vinner ${Math.abs(b.adv).toFixed(1).replace('.', ',')} prosentpoeng sjeldnere mot ham i pro-kamper${b.games ? ` (${games(b.games)})` : ''}</span></div>`),
@@ -1447,11 +1547,11 @@ function renderSuggestions(sg) {
     : '';
 
   const title = sg.forTeam ? 'Forslag til lagkameratene' : 'Beste valg for deg';
-  const sub = sg.forTeam ? `Alle posisjoner · ${BRACKET_NAME[settings.bracket]}` : `Pos ${settings.role} · ${BRACKET_NAME[settings.bracket]}`;
+  const sub = sg.forTeam ? `Alle posisjoner · ${esc(group)}` : `Pos ${settings.role} · ${esc(group)}`;
   patch(
     $('draft-results'),
-    `${poolCard}<div class="card"><h3>${poolCard ? 'Alle heroer' : title} <span class="right">${sub}</span></h3>
-      <div style="display:grid;gap:8px;margin-bottom:6px">${notices.join('')}</div>${rows || '<div class="muted">Ingen forslag.</div>'}</div>${bans}${avoid}${sit}${tips}${howItWorks()}`,
+    `${winCardHtml(sg.winChance, sg.matchupInfo)}${poolCard}<div class="card"><h3>${poolCard ? 'Alle heroer' : title} <span class="right">${sub}</span></h3>
+      <div style="display:grid;gap:8px;margin-bottom:6px">${notices.join('')}</div>${rows || '<div class="muted">Ingen forslag.</div>'}</div>${bans}${avoid}${sit}${tips}${howItWorks(model)}`,
   );
 }
 
